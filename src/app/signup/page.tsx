@@ -46,10 +46,13 @@ export default function SignupPage() {
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  // A link such as /signup?src=college preselects the answer.
+  // A link such as /signup?src=college preselects the answer, and
+  // /signup?role=venue opens on the venue form (used by venue emails).
   useEffect(() => {
-    const src = new URLSearchParams(window.location.search).get("src");
+    const params = new URLSearchParams(window.location.search);
+    const src = params.get("src");
     if (isWorkerSource(src)) setSource(src);
+    if (params.get("role") === "venue") setRole("venue_admin");
   }, []);
 
   async function handleSubmit(e: React.FormEvent) {
