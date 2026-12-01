@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { CONTACT_EMAIL } from "@/lib/contact";
 
 interface Reference {
   id: string;
@@ -24,7 +25,7 @@ const ERRORS: Record<string, string> = {
   contact_required: "Add an email address or a phone number for your referee.",
   own_email: "That's your own email address. Use your manager's.",
   too_many_open: "You already have 3 references waiting. Wait for one to come back first.",
-  limit_reached: "You've reached the limit for references. Contact us if you need another.",
+  limit_reached: `You've reached the limit for references. Email ${CONTACT_EMAIL} if you need another.`,
 };
 
 export function ReferencesPanel() {

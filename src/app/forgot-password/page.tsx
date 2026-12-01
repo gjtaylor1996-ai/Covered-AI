@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { BrandMark } from "@/components/BrandMark";
+import { CONTACT_EMAIL } from "@/lib/contact";
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
@@ -54,7 +55,10 @@ export default function ForgotPasswordPage() {
               {state === "unavailable" && (
                 <div className="error-box">
                   <span className="error-icon">⚠</span>
-                  <span>Password reset by email isn&apos;t switched on yet. Please contact us and we&apos;ll reset it for you.</span>
+                  <span>
+                    Password reset by email isn&apos;t switched on yet. Email us at{" "}
+                    <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a> and we&apos;ll reset it for you.
+                  </span>
                 </div>
               )}
               {state === "error" && (

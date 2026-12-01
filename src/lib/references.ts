@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from "crypto";
+import { CONTACT_EMAIL } from "@/lib/contact";
 
 // Worker references: a cold-start aid, never an input to the Reliability
 // Score. See the WorkerReference model in prisma/schema.prisma.
@@ -53,6 +54,7 @@ export function buildReferenceEmail(p: {
     `The link expires in ${REFERENCE_LINK_TTL_DAYS} days. ${worker} won't see your answer, and venues on Covered only see whether a reference was given, never your name, your business or what you said.`,
     "",
     "If you don't know this person or would rather not answer, you can ignore this email.",
+    `Questions? Email ${CONTACT_EMAIL}.`,
     "",
     "Thanks,",
     "Covered",
@@ -67,7 +69,7 @@ export function buildReferenceEmail(p: {
 <p style="margin:0 0 20px;">It's one question (did they turn up reliably?) and takes under a minute.</p>
 <a href="${p.link}" style="display:inline-block;background:#e19a33;color:#1f2623;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:6px;font-size:15px;">Give a reference</a>
 <p style="margin:20px 0 0;font-size:13px;color:#6b7a79;">${escapeHtml(worker)} won't see your answer. Venues on Covered only see whether a reference was given, never your name, your business or what you said. The link expires in ${REFERENCE_LINK_TTL_DAYS} days.</p>
-<p style="margin:12px 0 0;font-size:13px;color:#6b7a79;">If you don't know this person or would rather not answer, you can ignore this email.</p>
+<p style="margin:12px 0 0;font-size:13px;color:#6b7a79;">If you don't know this person or would rather not answer, you can ignore this email. Questions? Email <a href="mailto:${CONTACT_EMAIL}" style="color:#6b7a79;">${CONTACT_EMAIL}</a>.</p>
 </td></tr></table></td></tr></table></body></html>`;
   return { subject, text, html };
 }

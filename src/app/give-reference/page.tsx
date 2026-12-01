@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { BrandMark } from "@/components/BrandMark";
+import { CONTACT_EMAIL } from "@/lib/contact";
 
 interface RefDetails {
   refereeName: string;
@@ -74,7 +75,7 @@ export default function GiveReferencePage() {
             managed them helps people who are new to us get their first shifts.
           </p>
         </div>
-        <div className="auth-brand-foot">Covered · Hospitality staffing</div>
+        <div className="auth-brand-foot">Covered · Hospitality staffing · Questions? {CONTACT_EMAIL}</div>
       </div>
 
       <div className="auth-form-panel">
