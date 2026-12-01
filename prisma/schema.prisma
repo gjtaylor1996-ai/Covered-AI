@@ -291,8 +291,74 @@ model WorkerProfile {
   hireRequests      HireRequest[]
   cv                WorkerCv?
   pushSubscriptions PushSubscription[]
+  references        WorkerReference[]
 
   @@map("worker_profiles")
+}
+
+// Not in spec — a cold-start aid. A new worker names a past manager, who
+// answers one question ("did they turn up reliably?") through a single-use
+// link. An admin reviews every answer before anything is shown: a worker
+// with at least one approved reference gets a "Referenced" badge.
+//
+// Deliberately NOT an input to the Reliability Score (see
+// covered-reliability-scoring-model.md §4): the score stays purely
+// behavioural, from real Covered shifts. Venues only ever see the badge,
+// never the referee's name, business, or answer (that would reveal where
+// the worker has worked before, which spec §7 keeps from venues).
+model WorkerReference {
+  id               String          @id @default(uuid())
+  workerId         String
+  worker           WorkerProfile   @relation(fields: [workerId], references: [id], onDelete: Cascade)
+  status           ReferenceStatus @default(awaiting_referee)
+
+  // Entered by the worker.
+  refereeName      String
+  refereeEmail     String?
+  refereePhone     String?
+  businessName     String
+  workerRoleThere  String
+  period           String          // free text, e.g. "2022 to 2024"
+  // "email" when Covered emailed the referee; "link" when the worker was
+  // given the link to pass on themselves. Admins should phone the business
+  // to confirm a "link" reference, since the worker could answer it.
+  deliveredBy      String
+
+  // Only a SHA-256 hash of the link token is stored (as for password resets).
+  tokenHash        String          @unique
+  expiresAt        DateTime
+
+  // Entered by the referee.
+  workedTogether   Boolean?
+  reliability      ReferenceAnswer?
+  refereeNote      String?
+  refereeJobTitle  String?
+  respondedAt      DateTime?
+
+  // The human decision.
+  reviewedById     String?         // AdminUser.id
+  reviewedAt       DateTime?
+  reviewReason     String?
+
+  createdAt        DateTime        @default(now())
+
+  @@index([workerId])
+  @@index([status])
+  @@map("worker_references")
+}
+
+enum ReferenceStatus {
+  awaiting_referee
+  awaiting_review
+  approved
+  not_approved
+  withdrawn
+}
+
+enum ReferenceAnswer {
+  yes
+  mostly
+  no
 }
 
 model Certification {

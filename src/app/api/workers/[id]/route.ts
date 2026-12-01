@@ -28,6 +28,7 @@ export async function GET(
       hourlyRate: true,
       postcode: true,
       cv: { select: { id: true } },
+      references: { where: { status: "approved" }, select: { id: true }, take: 1 },
     },
   });
   if (!worker) {
@@ -35,12 +36,13 @@ export async function GET(
   }
 
   const breakdown = await computeReliabilityScore(worker.id);
-  const { cv, ...rest } = worker;
+  const { cv, references, ...rest } = worker;
 
   return NextResponse.json({
     worker: {
       ...rest,
       hasCv: cv !== null,
+      isReferenced: references.length > 0,
       reliabilityScore: breakdown.reliabilityScore,
       reliabilityTier: breakdown.reliabilityTier,
       summary: breakdown.plainLanguageSummary,

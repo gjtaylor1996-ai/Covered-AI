@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { WORKER_ROLE_LABELS, type WeeklyAvailability, type WorkerRoleKey } from "@/lib/types";
 import { VerificationPanel } from "../verification-panel";
 import { HireRequestsPanel } from "../hire-requests-panel";
+import { ReferencesPanel } from "../references-panel";
 import { PushNotificationsToggle } from "../push-notifications-toggle";
 import { OnboardingWizard } from "../onboarding-wizard";
 import { formatTime12h } from "@/components/TimeInput";
@@ -244,6 +245,8 @@ export default function WorkerShiftsPage() {
         <HireRequestsPanel />
 
         <VerificationPanel />
+
+        <ReferencesPanel />
 
         {score && (
           <div className="card-dark score-hero">

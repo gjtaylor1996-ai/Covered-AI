@@ -84,6 +84,9 @@ export async function GET(request: NextRequest) {
       shiftsCompleted: true,
       favouritedBy: { where: { venueId: membership.venueId }, select: { id: true } },
       cv: { select: { id: true } },
+      // Badge only: venues learn THAT a past manager vouched for this
+      // worker, never who or where (spec §7).
+      references: { where: { status: "approved" }, select: { id: true }, take: 1 },
     },
   });
 
@@ -98,11 +101,12 @@ export async function GET(request: NextRequest) {
   const { minShiftsForScore, newWorkerMaxShiftValueCents } = getBusinessRules();
   const withMatchScore = filtered
     .map((w) => {
-      const { availability: _availability, favouritedBy, cv, ...rest } = w;
+      const { availability: _availability, favouritedBy, cv, references, ...rest } = w;
       return {
         ...rest,
         isFavourite: favouritedBy.length > 0,
         hasCv: cv !== null,
+        isReferenced: references.length > 0,
         matchScore: computeMatchScore(w),
         // Cold-start flag, not spec: this worker can't be offered a
         // shift worth more than newWorkerMaxShiftValueCents (enforced

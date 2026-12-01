@@ -13,6 +13,11 @@ const SECTIONS = [
     description: "ID, right to work, and DBS checks awaiting a decision.",
   },
   {
+    href: "/admin/references",
+    title: "References",
+    description: "Past-manager references waiting for a check before the Referenced badge is added.",
+  },
+  {
     href: "/admin/disputes",
     title: "Disputes",
     description: "Pending and resolved disputes raised by workers and venues.",
