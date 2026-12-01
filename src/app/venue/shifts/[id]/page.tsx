@@ -66,7 +66,6 @@ interface Candidate {
   matchScore: number;
   isNewWorker: boolean;
   hasCv: boolean;
-  isReferenced: boolean;
 }
 
 // Quick actions from the prototype (covered.html, applyQuickAction) —
@@ -346,15 +345,6 @@ export default function VenueShiftDetailPage() {
                     {c.isNewWorker && (
                       <span className="badge pending" style={{ marginTop: 0 }}>
                         New — capped shift value
-                      </span>
-                    )}
-                    {c.isReferenced && (
-                      <span
-                        className="badge confirmed"
-                        style={{ marginTop: 0 }}
-                        title="A past manager confirmed this worker turned up reliably. Checked by Covered. Not part of the reliability score."
-                      >
-                        ✓ Referenced
                       </span>
                     )}
                     {c.hasCv && (
