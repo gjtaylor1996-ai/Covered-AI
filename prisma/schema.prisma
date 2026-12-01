@@ -657,3 +657,92 @@ model TermsAcceptance {
   @@index([userId])
   @@map("terms_acceptances")
 }
+
+// --- Newsletters (admin only) ------------------------------------------------
+// Not in spec. Venue newsletters sent from the app through Resend instead of
+// HubSpot's marketing email. Recipients are imported from a HubSpot list (or
+// pasted in); HubSpot stays the CRM. Every send checks EmailSuppression first,
+// and every email carries a one-click unsubscribe (UK PECR).
+
+model NewsletterCampaign {
+  id           String                @id @default(uuid())
+  name         String                // internal
+  subject      String
+  html         String                // template with {{venue_greeting}}, {{first_line_paragraph}}, {{unsubscribe_url}}, {{postal_address}}
+  // The template's http(s) links, in order. Click tracking redirects only to
+  // these, by index, so the redirect can never be pointed somewhere else.
+  links        Json
+  status       NewsletterStatus      @default(draft)
+  createdById  String                // AdminUser.id
+  createdAt    DateTime              @default(now())
+  firstSentAt  DateTime?
+  recipients   NewsletterRecipient[]
+
+  @@map("newsletter_campaigns")
+}
+
+model NewsletterRecipient {
+  id               String              @id @default(uuid())
+  campaignId       String
+  campaign         NewsletterCampaign  @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  email            String              // lower-cased
+  venueName        String?
+  firstLine        String?
+  hubspotContactId String?
+  status           NewsletterRecipientStatus @default(queued)
+  // SHA-256 of the per-recipient token in this email's tracking and
+  // unsubscribe links. The token itself is never stored.
+  tokenHash        String?             @unique
+  resendId         String?
+  error            String?
+  sentAt           DateTime?
+  firstOpenedAt    DateTime?
+  openCount        Int                 @default(0)
+  firstClickedAt   DateTime?
+  clickCount       Int                 @default(0)
+  unsubscribedAt   DateTime?
+  clicks           NewsletterClick[]
+  createdAt        DateTime            @default(now())
+
+  @@unique([campaignId, email])
+  @@index([campaignId, status])
+  @@index([sentAt])
+  @@map("newsletter_recipients")
+}
+
+model NewsletterClick {
+  id          String              @id @default(uuid())
+  recipientId String
+  recipient   NewsletterRecipient @relation(fields: [recipientId], references: [id], onDelete: Cascade)
+  linkIndex   Int
+  createdAt   DateTime            @default(now())
+
+  @@index([recipientId])
+  @@map("newsletter_clicks")
+}
+
+// Addresses that must never get another newsletter: unsubscribed, hard
+// bounced, or marked as spam. Checked before every send.
+model EmailSuppression {
+  email      String   @id // lower-cased
+  reason     String   // unsubscribed | bounced | complained | manual
+  campaignId String?
+  createdAt  DateTime @default(now())
+
+  @@map("email_suppressions")
+}
+
+enum NewsletterStatus {
+  draft
+  sending
+  sent
+}
+
+enum NewsletterRecipientStatus {
+  queued
+  sending
+  sent
+  failed
+  suppressed
+  bounced
+}

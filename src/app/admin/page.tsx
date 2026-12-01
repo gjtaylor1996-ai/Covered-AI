@@ -32,6 +32,11 @@ const SECTIONS = [
     title: "Worker funnel",
     description: "Workers signed up, approved and working, against the outreach plan, and where they came from.",
   },
+  {
+    href: "/admin/newsletters",
+    title: "Newsletters",
+    description: "Send venue newsletters from Covered, with open and click tracking and one-click unsubscribe.",
+  },
 ];
 
 export default function AdminHomePage() {

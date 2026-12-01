@@ -11,25 +11,69 @@ export function isEmailConfigured(): boolean {
   return Boolean(process.env.RESEND_API_KEY);
 }
 
-export async function sendEmail(params: {
+export interface EmailMessage {
   to: string[];
   subject: string;
   html: string;
   text: string;
-}): Promise<{ ok: true } | { ok: false; error: string }> {
+  from?: string;
+  replyTo?: string;
+  headers?: Record<string, string>;
+}
+
+// RESEND_API_BASE is a test-only override so a local mock server can stand in.
+const apiBase = () => process.env.RESEND_API_BASE || "https://api.resend.com";
+
+function toResend(m: EmailMessage) {
+  return {
+    from: m.from || process.env.EMAIL_FROM || "Covered <onboarding@resend.dev>",
+    to: m.to,
+    subject: m.subject,
+    html: m.html,
+    text: m.text,
+    ...(m.replyTo ? { reply_to: m.replyTo } : {}),
+    ...(m.headers ? { headers: m.headers } : {}),
+  };
+}
+
+export async function sendEmail(params: EmailMessage): Promise<{ ok: true; id?: string } | { ok: false; error: string }> {
   const key = process.env.RESEND_API_KEY;
   if (!key) return { ok: false, error: "email_not_configured" };
-  const from = process.env.EMAIL_FROM || "Covered <onboarding@resend.dev>";
   try {
-    // RESEND_API_BASE is a test-only override so a local mock server can stand in.
-    const res = await fetch(`${process.env.RESEND_API_BASE || "https://api.resend.com"}/emails`, {
+    const res = await fetch(`${apiBase()}/emails`, {
       method: "POST",
       headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ from, to: params.to, subject: params.subject, html: params.html, text: params.text }),
+      body: JSON.stringify(toResend(params)),
     });
-    if (res.ok) return { ok: true };
     const body = await res.json().catch(() => ({}));
+    if (res.ok) return { ok: true, id: typeof body.id === "string" ? body.id : undefined };
     return { ok: false, error: typeof body.message === "string" ? body.message : `send_failed_${res.status}` };
+  } catch {
+    return { ok: false, error: "send_failed_network" };
+  }
+}
+
+/**
+ * Sends up to 100 separate emails in one Resend API call. All or nothing:
+ * Resend rejects the whole batch if any message is invalid. On success the
+ * ids come back in the same order as the messages.
+ */
+export async function sendEmailBatch(
+  messages: EmailMessage[]
+): Promise<{ ok: true; ids: (string | undefined)[] } | { ok: false; error: string }> {
+  const key = process.env.RESEND_API_KEY;
+  if (!key) return { ok: false, error: "email_not_configured" };
+  if (messages.length === 0) return { ok: true, ids: [] };
+  try {
+    const res = await fetch(`${apiBase()}/emails/batch`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+      body: JSON.stringify(messages.map(toResend)),
+    });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) return { ok: false, error: typeof body.message === "string" ? body.message : `send_failed_${res.status}` };
+    const data: { id?: string }[] = Array.isArray(body.data) ? body.data : [];
+    return { ok: true, ids: messages.map((_, i) => data[i]?.id) };
   } catch {
     return { ok: false, error: "send_failed_network" };
   }
