@@ -12,6 +12,7 @@ export type Block =
   | { type: "heading"; text: string }
   | { type: "text"; text: string }
   | { type: "greeting" }
+  | { type: "opening_line" }
   | { type: "button"; label: string; url: string; style: "amber" | "dark" }
   | { type: "image"; url: string; alt: string; link?: string }
   | { type: "steps"; title: string; items: { title: string; text: string }[] }
@@ -24,6 +25,7 @@ export const BLOCK_LABELS: Record<Block["type"], string> = {
   heading: "Heading",
   text: "Text",
   greeting: "Greeting (Hi …,)",
+  opening_line: "Personal opening line",
   button: "Button",
   image: "Image",
   steps: "Numbered steps",
@@ -38,6 +40,7 @@ export function newBlock(type: Block["type"]): Block {
     case "heading": return { type, text: "Your heading" };
     case "text": return { type, text: "Write your message here. Use **bold** and [links](https://covered-hospitality.vercel.app)." };
     case "greeting": return { type };
+    case "opening_line": return { type };
     case "button": return { type, label: "Get started", url: "https://covered-hospitality.vercel.app", style: "amber" };
     case "image": return { type, url: "https://covered-hospitality.vercel.app/email/covered-email-hero.png", alt: "Covered" };
     case "steps": return { type, title: "How it works", items: [{ title: "Step one", text: "What happens first." }, { title: "Step two", text: "What happens next." }, { title: "Step three", text: "The result." }] };
@@ -101,6 +104,9 @@ function compileBlock(b: Block): string {
       return row(paragraphs(b.text, ""));
     case "greeting":
       return row(`<p style="margin:0;">{{greeting}}</p>`, "30px 40px 4px 40px");
+    case "opening_line":
+      // Filled per company with its outreach first line; nothing at all if it has none.
+      return `<tr><td class="pad" style="background:${C.card};padding:4px 40px 0 40px;font-family:${FONT};font-size:16px;line-height:26px;color:${C.inkSoft};">{{first_line_paragraph}}</td></tr>`;
     case "button": {
       const amber = b.style !== "dark";
       return row(
@@ -196,6 +202,7 @@ export function parseBlocks(input: unknown): Block[] | null {
       case "heading": out.push({ type: "heading", text: s(b.text, 200) }); break;
       case "text": out.push({ type: "text", text: s(b.text) }); break;
       case "greeting": out.push({ type: "greeting" }); break;
+      case "opening_line": out.push({ type: "opening_line" }); break;
       case "button": out.push({ type: "button", label: s(b.label, 80), url: s(b.url, 1000), style: b.style === "dark" ? "dark" : "amber" }); break;
       case "image": out.push({ type: "image", url: s(b.url, 1000), alt: s(b.alt, 200), link: s(b.link, 1000) || undefined }); break;
       case "steps": {

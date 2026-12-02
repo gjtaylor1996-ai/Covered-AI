@@ -133,7 +133,7 @@ export default function TemplateEditorPage({ params }: { params: { id: string } 
   async function del() {
     if (!window.confirm(`Delete "${name}"? This can't be undone.`)) return;
     const res = await fetch(`/api/admin/marketing/templates/${params.id}`, { method: "DELETE" });
-    if (res.status === 409) return setError("An automation uses this email. Choose a different email for it first.");
+    if (res.status === 409) return setError("An automation or sequence uses this email. Choose a different email for it first.");
     if (!res.ok) return setError("Could not delete it.");
     router.push("/admin/marketing/templates");
   }
@@ -252,6 +252,8 @@ function BlockFields({ block: b, onChange }: { block: Block; onChange: (patch: P
           <p className="text-muted" style={{ fontSize: "11px", margin: "4px 0 0" }}>Blank line = new paragraph · **bold** · [link text](https://…)</p>
         </>
       );
+    case "opening_line":
+      return <p className="text-muted" style={{ fontSize: "12.5px", margin: 0 }}>The company&apos;s personal outreach line from the CRM (for example &quot;Loved the new Sunday roast menu&quot;). Shows nothing if a company has none, so place it right after the greeting.</p>;
     case "greeting":
       return <p className="text-muted" style={{ fontSize: "12.5px", margin: 0 }}>Shows &quot;Hi Sam,&quot; to workers and &quot;Hi team at [venue],&quot; to venues.</p>;
     case "button":

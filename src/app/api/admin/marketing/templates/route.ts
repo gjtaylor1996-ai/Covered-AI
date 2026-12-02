@@ -12,12 +12,12 @@ export async function GET(request: NextRequest) {
   if (auth.error) return auth.error;
   const templates = await db.emailTemplate.findMany({
     orderBy: { updatedAt: "desc" },
-    select: { id: true, name: true, subject: true, blocks: true, updatedAt: true, _count: { select: { automations: true } } },
+    select: { id: true, name: true, subject: true, blocks: true, updatedAt: true, _count: { select: { automations: true, sequenceSteps: true } } },
   });
   return NextResponse.json({
     templates: templates.map((t) => ({
       id: t.id, name: t.name, subject: t.subject, updatedAt: t.updatedAt,
-      kind: t.blocks ? "builder" : "html", usedBy: t._count.automations,
+      kind: t.blocks ? "builder" : "html", usedBy: t._count.automations + t._count.sequenceSteps,
     })),
   });
 }

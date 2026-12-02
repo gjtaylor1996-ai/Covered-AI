@@ -5,6 +5,7 @@ import { writeAuditLog } from "@/lib/permissions";
 import { requireNewsletterAdmin } from "@/lib/newsletter-admin";
 import { buildTimeline, suppressedSet } from "@/lib/crm";
 import { suppress } from "@/lib/newsletter";
+import { stopEnrollments } from "@/lib/sequences";
 
 export async function GET(request: NextRequest, { params }: { params: { id: string } }) {
   const auth = await requireNewsletterAdmin(request, false);
@@ -12,7 +13,16 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
   const c = await db.crmContact.findUnique({ where: { id: params.id }, include: { company: { select: { id: true, name: true, stage: true, legalForm: true } } } });
   if (!c) return NextResponse.json({ error: "not_found" }, { status: 404 });
   const suppressed = await suppressedSet([c.email]);
+  const [enrollments, sequences] = await Promise.all([
+    db.sequenceEnrollment.findMany({
+      where: { contactId: c.id }, orderBy: { enrolledAt: "desc" },
+      select: { id: true, status: true, stopReason: true, nextPosition: true, nextSendAt: true, sequence: { select: { id: true, name: true, _count: { select: { steps: true } } } } },
+    }),
+    db.sequence.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true, active: true } }),
+  ]);
   return NextResponse.json({
+    enrollments: enrollments.map(({ sequence, ...e }) => ({ ...e, sequence: { id: sequence.id, name: sequence.name }, totalSteps: sequence._count.steps })),
+    sequences,
     contact: {
       id: c.id, email: c.email, firstName: c.firstName, lastName: c.lastName, phone: c.phone, jobTitle: c.jobTitle,
       repliedAt: c.repliedAt, company: c.company, emailStatus: suppressed.get(c.email) ?? "ok",
@@ -70,10 +80,12 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
   } else if (d.action === "replied") {
     await db.crmContact.update({ where: { id: c.id }, data: { repliedAt: new Date() } });
     await db.crmActivity.create({ data: { contactId: c.id, companyId: c.companyId, type: "replied", body: d.note || null, createdById: auth.admin.id } });
+    await stopEnrollments({ contactId: c.id }, "replied", "Replied");
   } else {
     await suppress(c.email, "manual");
     await db.newsletterRecipient.updateMany({ where: { email: c.email, status: "queued" }, data: { status: "suppressed" } });
     await db.crmContact.update({ where: { id: c.id }, data: { repliedAt: new Date() } });
+    await stopEnrollments({ contactId: c.id }, "replied", "Asked us to stop");
     await db.crmActivity.create({ data: { contactId: c.id, companyId: c.companyId, type: "do_not_email", body: d.note || "Asked us to stop", createdById: auth.admin.id } });
     await writeAuditLog({ adminId: auth.admin.id, action: "crm.do_not_email", targetType: "CrmContact", targetId: c.id, reason: c.email });
   }

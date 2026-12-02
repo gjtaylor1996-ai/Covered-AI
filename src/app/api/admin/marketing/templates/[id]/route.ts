@@ -12,11 +12,22 @@ import { renderSubject } from "@/lib/automations";
 export async function GET(request: NextRequest, { params }: { params: { id: string } }) {
   const auth = await requireNewsletterAdmin(request, false);
   if (auth.error) return auth.error;
-  const t = await db.emailTemplate.findUnique({ where: { id: params.id }, include: { automations: { select: { id: true, name: true, enabled: true } } } });
+  const t = await db.emailTemplate.findUnique({
+    where: { id: params.id },
+    include: {
+      automations: { select: { id: true, name: true, enabled: true } },
+      sequenceSteps: { select: { sequence: { select: { id: true, name: true, active: true } } } },
+    },
+  });
   if (!t) return NextResponse.json({ error: "not_found" }, { status: 404 });
+  // Automations and sequences that send this email, shown together.
+  const sequences = [...new Map(t.sequenceSteps.map((s) => [s.sequence.id, s.sequence])).values()];
   return NextResponse.json({
     template: { id: t.id, name: t.name, subject: t.subject, previewText: t.previewText, blocks: t.blocks, html: t.blocks ? null : t.html, updatedAt: t.updatedAt },
-    automations: t.automations,
+    automations: [
+      ...t.automations,
+      ...sequences.map((s) => ({ id: s.id, name: `${s.name} (sequence)`, enabled: s.active })),
+    ],
     sendingConfigured: isNewsletterSendingConfigured(),
   });
 }
@@ -53,8 +64,11 @@ export async function PATCH(request: NextRequest, { params }: { params: { id: st
 export async function DELETE(request: NextRequest, { params }: { params: { id: string } }) {
   const auth = await requireNewsletterAdmin(request, true);
   if (auth.error) return auth.error;
-  const used = await db.automation.count({ where: { templateId: params.id } });
-  if (used) return NextResponse.json({ error: "in_use" }, { status: 409 });
+  const [automations, sequenceSteps] = await Promise.all([
+    db.automation.count({ where: { templateId: params.id } }),
+    db.sequenceStep.count({ where: { templateId: params.id } }),
+  ]);
+  if (automations + sequenceSteps > 0) return NextResponse.json({ error: "in_use" }, { status: 409 });
   const t = await db.emailTemplate.delete({ where: { id: params.id } }).catch(() => null);
   if (!t) return NextResponse.json({ error: "not_found" }, { status: 404 });
   await writeAuditLog({ adminId: auth.admin.id, action: "email_template.delete", targetType: "EmailTemplate", targetId: t.id, reason: t.name });

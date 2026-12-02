@@ -749,6 +749,7 @@ model EmailTemplate {
   createdAt   DateTime     @default(now())
   updatedAt   DateTime     @updatedAt
   automations Automation[]
+  sequenceSteps SequenceStep[]
 
   @@map("email_templates")
 }
@@ -907,6 +908,7 @@ model CrmContact {
   createdAt  DateTime      @default(now())
   updatedAt  DateTime      @updatedAt
   activities CrmActivity[]
+  enrollments SequenceEnrollment[]
 
   @@index([companyId])
   @@map("crm_contacts")
@@ -970,4 +972,108 @@ enum CrmActivityType {
   do_not_email
   signup
   imported
+}
+
+// --- Sequences (admin only) ------------------------------------------------------
+// A series of emails to a CRM contact: an intro, then follow-ups a set number
+// of days apart. A person leaves the sequence the moment they reply (marked by
+// hand), unsubscribe, bounce, or their company signs up, is marked "not a fit",
+// or turns out to be a sole trader. Each contact is in a sequence at most once.
+
+model Sequence {
+  id             String               @id @default(uuid())
+  name           String
+  // Off until an admin switches it on; an inactive sequence sends nothing.
+  active         Boolean              @default(false)
+  // UK email rules (PECR): by default only contacts at companies marked
+  // "Limited company" can be enrolled. Tick this to also allow companies not
+  // yet checked (sole traders are never allowed).
+  allowUnchecked Boolean              @default(false)
+  createdById    String
+  createdAt      DateTime             @default(now())
+  updatedAt      DateTime             @updatedAt
+  steps          SequenceStep[]
+  enrollments    SequenceEnrollment[]
+
+  @@map("sequences")
+}
+
+model SequenceStep {
+  id         String        @id @default(uuid())
+  sequenceId String
+  sequence   Sequence      @relation(fields: [sequenceId], references: [id], onDelete: Cascade)
+  position   Int           // 0 = the first email
+  // Days after the previous email (for the first step: after enrolment).
+  delayDays  Int
+  templateId String
+  template   EmailTemplate @relation(fields: [templateId], references: [id], onDelete: Restrict)
+
+  @@unique([sequenceId, position])
+  @@map("sequence_steps")
+}
+
+model SequenceEnrollment {
+  id           String                   @id @default(uuid())
+  sequenceId   String
+  sequence     Sequence                 @relation(fields: [sequenceId], references: [id], onDelete: Cascade)
+  contactId    String
+  contact      CrmContact               @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  status       SequenceEnrollmentStatus @default(active)
+  stopReason   String?
+  // The step to send next, and when it is due.
+  nextPosition Int                      @default(0)
+  nextSendAt   DateTime?
+  enrolledAt   DateTime                 @default(now())
+  enrolledById String
+  stoppedAt    DateTime?
+  sends        SequenceSend[]
+
+  @@unique([sequenceId, contactId])
+  @@index([status, nextSendAt])
+  @@map("sequence_enrollments")
+}
+
+model SequenceSend {
+  id             String             @id @default(uuid())
+  enrollmentId   String
+  enrollment     SequenceEnrollment @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+  position       Int
+  email          String
+  status         AutomationSendStatus
+  tokenHash      String?            @unique
+  links          Json?
+  resendId       String?
+  error          String?
+  sentAt         DateTime?
+  firstOpenedAt  DateTime?
+  openCount      Int                @default(0)
+  firstClickedAt DateTime?
+  clickCount     Int                @default(0)
+  unsubscribedAt DateTime?
+  createdAt      DateTime           @default(now())
+  clicks         SequenceClick[]
+
+  @@unique([enrollmentId, position])
+  @@index([sentAt])
+  @@map("sequence_sends")
+}
+
+model SequenceClick {
+  id        String       @id @default(uuid())
+  sendId    String
+  send      SequenceSend @relation(fields: [sendId], references: [id], onDelete: Cascade)
+  linkIndex Int
+  createdAt DateTime     @default(now())
+
+  @@index([sendId])
+  @@map("sequence_clicks")
+}
+
+enum SequenceEnrollmentStatus {
+  active
+  completed
+  replied
+  unsubscribed
+  ineligible
+  stopped_manual
 }

@@ -163,7 +163,7 @@ export async function buildTimeline(where: { companyId?: string; contactId?: str
     take: 200,
     include: { contact: { select: { email: true } } },
   });
-  const [newsletters, automations] = emails.length
+  const [newsletters, automations, sequences] = emails.length
     ? await Promise.all([
         db.newsletterRecipient.findMany({
           where: { email: { in: emails }, sentAt: { not: null } },
@@ -173,8 +173,15 @@ export async function buildTimeline(where: { companyId?: string; contactId?: str
           where: { email: { in: emails }, status: "sent" },
           select: { id: true, email: true, sentAt: true, firstOpenedAt: true, firstClickedAt: true, unsubscribedAt: true, automation: { select: { name: true, template: { select: { subject: true } } } } },
         }),
+        db.sequenceSend.findMany({
+          where: { email: { in: emails }, status: "sent" },
+          select: {
+            id: true, email: true, sentAt: true, position: true, firstOpenedAt: true, firstClickedAt: true, unsubscribedAt: true,
+            enrollment: { select: { sequence: { select: { name: true, steps: { select: { position: true, template: { select: { subject: true } } } } } } } },
+          },
+        }),
       ])
-    : [[], []];
+    : [[], [], []];
 
   const items: TimelineItem[] = [
     ...activities.map((a): TimelineItem => ({
@@ -187,6 +194,12 @@ export async function buildTimeline(where: { companyId?: string; contactId?: str
     ...automations.map((a): TimelineItem => ({
       id: a.id, at: a.sentAt!, kind: "email", title: `Automated email: ${a.automation.template.subject}`, detail: a.automation.name, contactEmail: a.email,
       opened: Boolean(a.firstOpenedAt), clicked: Boolean(a.firstClickedAt), unsubscribed: Boolean(a.unsubscribedAt),
+    })),
+    ...sequences.map((q): TimelineItem => ({
+      id: q.id, at: q.sentAt!, kind: "email",
+      title: `Sequence email ${q.position + 1}: ${q.enrollment.sequence.steps.find((s) => s.position === q.position)?.template.subject ?? ""}`,
+      detail: q.enrollment.sequence.name, contactEmail: q.email,
+      opened: Boolean(q.firstOpenedAt), clicked: Boolean(q.firstClickedAt), unsubscribed: Boolean(q.unsubscribedAt),
     })),
   ];
   return items.sort((a, b) => b.at.getTime() - a.at.getTime()).slice(0, 200);

@@ -28,6 +28,8 @@ export default function CompanyPage({ params }: { params: { id: string } }) {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
   const [addingContact, setAddingContact] = useState(false);
+  const [sequences, setSequences] = useState<{ id: string; name: string; active: boolean }[]>([]);
+  const [seqId, setSeqId] = useState("");
   const [newContact, setNewContact] = useState({ email: "", firstName: "", lastName: "", jobTitle: "", phone: "" });
 
   async function load() {
@@ -43,6 +45,9 @@ export default function CompanyPage({ params }: { params: { id: string } }) {
     });
     setDirty(false);
   }
+  useEffect(() => {
+    fetch("/api/admin/marketing/sequences").then((r) => (r.ok ? r.json() : null)).then((b) => b && setSequences(b.sequences.map((s: { id: string; name: string; active: boolean }) => ({ id: s.id, name: s.name, active: s.active }))));
+  }, []);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { load(); }, [params.id]);
 
@@ -75,6 +80,14 @@ export default function CompanyPage({ params }: { params: { id: string } }) {
     const r = await post("/api/admin/crm/contacts", { ...clean, companyId: params.id });
     if (!r.ok) return setError(r.status === 409 ? "That email is already a contact." : r.status === 403 ? "Only an ops manager or super admin can add contacts." : "Could not add the contact.");
     setAddingContact(false); setNewContact({ email: "", firstName: "", lastName: "", jobTitle: "", phone: "" }); await load();
+  }
+
+  async function enrolAll() {
+    const r = await post("/api/admin/marketing/sequences/" + seqId, { action: "enrol", companyId: params.id });
+    if (!r.ok) return setError(r.status === 403 ? "Only an ops manager or super admin can enrol people." : r.b.error === "nobody_to_enrol" ? "This company has no contacts to enrol." : r.b.error === "no_steps" ? "That sequence has no emails yet." : "Could not enrol them.");
+    const skipped = Object.entries((r.b.skipped ?? {}) as Record<string, number>);
+    setNotice("Enrolled " + r.b.enrolled + "." + (skipped.length ? " Skipped: " + skipped.map(([k, v]) => v + " (" + k.toLowerCase() + ")").join("; ") + "." : ""));
+    setSeqId("");
   }
 
   async function del() {
@@ -180,6 +193,15 @@ export default function CompanyPage({ params }: { params: { id: string } }) {
                 </form>
               ) : (
                 <button className="btn ghost" style={{ marginTop: "10px" }} onClick={() => setAddingContact(true)}>+ Add contact</button>
+              )}
+              {contacts.length > 0 && sequences.length > 0 && (
+                <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginTop: "12px", borderTop: "1px solid rgba(31,38,35,0.08)", paddingTop: "12px" }}>
+                  <select value={seqId} onChange={(e) => setSeqId(e.target.value)} style={{ flex: "1 1 180px" }}>
+                    <option value="">Enrol contacts in a sequence…</option>
+                    {sequences.map((s) => <option key={s.id} value={s.id}>{s.name}{s.active ? "" : " (off)"}</option>)}
+                  </select>
+                  <button className="btn primary" disabled={busy || !seqId} onClick={enrolAll}>Enrol</button>
+                </div>
               )}
             </div>
             {!company.venueId && <p style={{ marginTop: "18px" }}><button className="dispute-link" onClick={del}>Delete this company</button></p>}

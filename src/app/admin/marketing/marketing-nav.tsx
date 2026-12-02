@@ -8,6 +8,7 @@ const TABS = [
   { href: "/admin/marketing", label: "Overview" },
   { href: "/admin/marketing/templates", label: "Emails" },
   { href: "/admin/marketing/automations", label: "Automations" },
+  { href: "/admin/marketing/sequences", label: "Sequences" },
   { href: "/admin/newsletters", label: "Newsletters" },
   { href: "/admin/crm", label: "CRM →" },
 ];

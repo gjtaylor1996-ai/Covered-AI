@@ -302,11 +302,12 @@ export async function addRecipients(
 export async function remainingToday(): Promise<number> {
   // Newsletters and automations share one daily allowance.
   const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
-  const [newsletters, automations] = await Promise.all([
+  const [newsletters, automations, sequences] = await Promise.all([
     db.newsletterRecipient.count({ where: { sentAt: { gt: since } } }),
     db.automationSend.count({ where: { sentAt: { gt: since } } }),
+    db.sequenceSend.count({ where: { sentAt: { gt: since } } }),
   ]);
-  return Math.max(0, dailyLimit() - newsletters - automations);
+  return Math.max(0, dailyLimit() - newsletters - automations - sequences);
 }
 
 /**

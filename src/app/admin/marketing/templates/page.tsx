@@ -53,7 +53,7 @@ export default function TemplatesPage() {
           <h1 style={{ fontSize: "22px", margin: 0 }}>Emails</h1>
           {!open && <button className="btn primary" onClick={() => setOpen(true)}>+ New email</button>}
         </div>
-        <p className="text-muted" style={{ fontSize: "13px" }}>Reusable emails for automations and newsletters.</p>
+        <p className="text-muted" style={{ fontSize: "13px" }}>Reusable emails for automations, sequences and newsletters.</p>
         {error && <p className="mono text-error" style={{ fontSize: "12.5px" }}>{error}</p>}
 
         {open && (
@@ -100,7 +100,7 @@ export default function TemplatesPage() {
                 <span className="badge pending" style={{ marginTop: 0, flexShrink: 0 }}>{t.kind === "builder" ? "blocks" : "html"}</span>
               </div>
               <div className="text-muted" style={{ fontSize: "12px", marginTop: "6px" }}>
-                {t.usedBy ? `Used by ${t.usedBy} automation${t.usedBy === 1 ? "" : "s"} · ` : ""}Edited {new Date(t.updatedAt).toLocaleDateString("en-GB")}
+                {t.usedBy ? `Used in ${t.usedBy} automation or sequence step${t.usedBy === 1 ? "" : "s"} · ` : ""}Edited {new Date(t.updatedAt).toLocaleDateString("en-GB")}
               </div>
             </Link>
           ))

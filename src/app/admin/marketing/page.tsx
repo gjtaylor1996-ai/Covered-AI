@@ -72,6 +72,10 @@ export default function MarketingOverviewPage() {
                 <div className="admin-hub-card-title">Automations ({d.counts.activeAutomations} on)</div>
                 <p className="admin-hub-card-desc">Emails that go out by themselves, once per person, when a venue or worker gets stuck.</p>
               </Link>
+              <Link href="/admin/marketing/sequences" className="admin-hub-card">
+                <div className="admin-hub-card-title">Sequences</div>
+                <p className="admin-hub-card-desc">An intro and follow-ups to CRM contacts, stopping when someone replies, unsubscribes or signs up.</p>
+              </Link>
               <Link href="/admin/newsletters" className="admin-hub-card">
                 <div className="admin-hub-card-title">Newsletters ({d.counts.campaigns})</div>
                 <p className="admin-hub-card-desc">One-off sends to a HubSpot list or pasted list, in batches.</p>
