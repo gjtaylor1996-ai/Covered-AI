@@ -34,6 +34,7 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
     links: await linkStats(c.id, links),
     recipients,
     preview,
+    crmLists: await db.crmList.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } }),
     sending: { configured: isNewsletterSendingConfigured(), remainingToday: await remainingToday() },
   });
 }

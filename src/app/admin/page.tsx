@@ -33,9 +33,14 @@ const SECTIONS = [
     description: "Workers signed up, approved and working, against the outreach plan, and where they came from.",
   },
   {
-    href: "/admin/newsletters",
-    title: "Newsletters",
-    description: "Send venue newsletters from Covered, with open and click tracking and one-click unsubscribe.",
+    href: "/admin/crm",
+    title: "CRM",
+    description: "Venue prospects, colleges and contacts: stages, notes, saved lists and every email sent to them.",
+  },
+  {
+    href: "/admin/marketing",
+    title: "Marketing",
+    description: "Email builder, automated emails and newsletters, with open and click tracking and one-click unsubscribe.",
   },
 ];
 

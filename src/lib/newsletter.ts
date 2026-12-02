@@ -95,35 +95,48 @@ export function validateTemplate(html: string): string[] {
 export interface RecipientFields {
   venueName: string | null;
   firstLine: string | null;
+  /** Workers only: their first name. */
+  firstName?: string | null;
+}
+
+/** "Hi Sam," for a worker, "Hi team at X," for a venue, otherwise "Hi there,". */
+export function greetingFor(r: RecipientFields): string {
+  if (r.firstName?.trim()) return `Hi ${r.firstName.trim()},`;
+  if (r.venueName?.trim()) return `Hi team at ${r.venueName.trim()},`;
+  return "Hi there,";
 }
 
 /**
- * Builds one recipient's email. With a token, links are tracked and the
- * unsubscribe link is theirs; without one (a test send) links go straight
- * to their destinations and unsubscribe points at a harmless test page.
+ * Builds one recipient's email from a template (newsletter or automation).
+ * With a token, links are tracked and the unsubscribe link is theirs;
+ * without one (a test send or preview) links go straight to their
+ * destinations and unsubscribe points at a harmless test page.
  */
-export function renderNewsletter(
-  campaign: { html: string; subject: string; links: string[] },
+export function renderEmail(
+  template: { html: string; links: string[] },
   r: RecipientFields,
   token: string | null
 ): { html: string; text: string; unsubscribeUrl: string; oneClickUrl: string | null } {
   const site = getSiteUrl();
   const unsubscribeUrl = token ? `${site}/unsubscribe?t=${token}` : `${site}/unsubscribe?t=test`;
-  const greeting = r.venueName ? `Hi team at ${r.venueName},` : "Hi there,";
+  const greeting = escapeHtml(greetingFor(r));
   const firstLine = r.firstLine?.trim()
     ? `<p style="margin:0 0 16px 0;">${escapeHtml(r.firstLine.trim())}</p>`
     : "";
   const address = process.env.NEWSLETTER_POSTAL_ADDRESS?.trim() ?? "";
 
-  let html = stripComments(campaign.html)
-    .split("{{venue_greeting}}").join(escapeHtml(greeting))
+  let html = stripComments(template.html)
+    .split("{{greeting}}").join(greeting)
+    .split("{{venue_greeting}}").join(greeting)
+    .split("{{first_name}}").join(escapeHtml(r.firstName?.trim() || "there"))
+    .split("{{venue_name}}").join(escapeHtml(r.venueName?.trim() || "your venue"))
     .split("{{first_line_paragraph}}").join(firstLine)
     .split("{{postal_address}}").join(escapeHtml(address))
     .split("{{unsubscribe_url}}").join(escapeHtml(unsubscribeUrl));
 
   if (token) {
     html = html.replace(HREF_RE, (whole, raw: string) => {
-      const i = campaign.links.indexOf(decodeEntities(raw));
+      const i = template.links.indexOf(decodeEntities(raw));
       return i === -1 ? whole : `href="${site}/api/nl/c/${token}/${i}"`;
     });
     const pixel = `<img src="${site}/api/nl/o/${token}" width="1" height="1" alt="" style="display:block;width:1px;height:1px;border:0;">`;
@@ -135,6 +148,20 @@ export function renderNewsletter(
     text: htmlToText(html, unsubscribeUrl),
     unsubscribeUrl,
     oneClickUrl: token ? `${site}/api/nl/unsubscribe/${token}` : null,
+  };
+}
+
+/** Kept for the newsletter code paths. */
+export function renderNewsletter(campaign: { html: string; subject: string; links: string[] }, r: RecipientFields, token: string | null) {
+  return renderEmail(campaign, r, token);
+}
+
+/** The List-Unsubscribe headers every marketing email carries (RFC 8058 one-click). */
+export function unsubscribeHeaders(oneClickUrl: string | null): Record<string, string> | undefined {
+  if (!oneClickUrl) return undefined;
+  return {
+    "List-Unsubscribe": `<${oneClickUrl}>, <mailto:${newsletterReplyTo()}?subject=unsubscribe>`,
+    "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
   };
 }
 
@@ -273,10 +300,13 @@ export async function addRecipients(
 
 /** How many more newsletter emails can go out in the rolling last 24 hours. */
 export async function remainingToday(): Promise<number> {
-  const sent = await db.newsletterRecipient.count({
-    where: { sentAt: { gt: new Date(Date.now() - 24 * 60 * 60 * 1000) } },
-  });
-  return Math.max(0, dailyLimit() - sent);
+  // Newsletters and automations share one daily allowance.
+  const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
+  const [newsletters, automations] = await Promise.all([
+    db.newsletterRecipient.count({ where: { sentAt: { gt: since } } }),
+    db.automationSend.count({ where: { sentAt: { gt: since } } }),
+  ]);
+  return Math.max(0, dailyLimit() - newsletters - automations);
 }
 
 /**
@@ -337,10 +367,7 @@ export async function sendNextBatch(campaignId: string) {
       text: out.text,
       from: newsletterFrom(),
       replyTo: newsletterReplyTo(),
-      headers: {
-        "List-Unsubscribe": `<${out.oneClickUrl}>, <mailto:${newsletterReplyTo()}?subject=unsubscribe>`,
-        "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
-      },
+      headers: unsubscribeHeaders(out.oneClickUrl),
     };
   });
 

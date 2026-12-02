@@ -88,7 +88,7 @@ export default function AdminNewslettersPage() {
 
   return (
     <div className="page">
-      <AppHeader links={[{ href: "/admin", label: "Admin" }, { href: "/admin/dashboard", label: "Dashboard" }]} />
+      <AppHeader links={[{ href: "/admin", label: "Admin" }, { href: "/admin/marketing", label: "Marketing" }]} />
       <div className="content">
         <h1 style={{ fontSize: "22px", marginBottom: "8px" }}>Newsletters</h1>
         <p className="text-muted why-box" style={{ marginTop: 0 }}>

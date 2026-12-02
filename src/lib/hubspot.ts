@@ -1,5 +1,6 @@
 import { waitUntil } from "@vercel/functions";
 import { db } from "@/lib/db";
+import { syncVenueToCrm } from "@/lib/crm";
 
 /**
  * One-way sync of venue signups and milestones into HubSpot's free CRM.
@@ -240,6 +241,8 @@ export async function syncVenueToHubspot(venueId: string): Promise<boolean> {
  * on HubSpot; elsewhere the promise simply runs on.
  */
 export function scheduleVenueSync(venueId: string): void {
+  // Covered's own CRM always follows the venue; HubSpot only while it is still switched on.
+  waitUntil(syncVenueToCrm(venueId));
   if (!isHubspotConfigured()) return;
   waitUntil(syncVenueToHubspot(venueId));
 }

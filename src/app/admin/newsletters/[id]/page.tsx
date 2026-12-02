@@ -19,6 +19,7 @@ interface Detail {
   links: LinkStat[];
   recipients: Recipient[];
   preview: string;
+  crmLists: { id: string; name: string }[];
   sending: { configured: boolean; remainingToday: number };
 }
 
@@ -57,6 +58,7 @@ export default function AdminNewsletterPage({ params }: { params: { id: string }
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [listId, setListId] = useState("");
+  const [crmListId, setCrmListId] = useState("");
   const [paste, setPaste] = useState("");
   const [testEmail, setTestEmail] = useState("");
   const [showPreview, setShowPreview] = useState(false);
@@ -111,7 +113,7 @@ export default function AdminNewsletterPage({ params }: { params: { id: string }
 
   return (
     <div className="page">
-      <AppHeader links={[{ href: "/admin", label: "Admin" }, { href: "/admin/newsletters", label: "Newsletters" }]} />
+      <AppHeader links={[{ href: "/admin", label: "Admin" }, { href: "/admin/marketing", label: "Marketing" }, { href: "/admin/newsletters", label: "Newsletters" }]} />
       <div className="content">
         <div style={{ display: "flex", justifyContent: "space-between", gap: "10px", alignItems: "flex-start" }}>
           <div style={{ minWidth: 0 }}>
@@ -180,6 +182,22 @@ export default function AdminNewsletterPage({ params }: { params: { id: string }
           <>
             <div className="section-title">Add recipients</div>
             <div className="card">
+              <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "flex-end", marginBottom: "14px" }}>
+                <div className="field" style={{ margin: 0, flex: "1 1 200px" }}>
+                  <label>CRM list</label>
+                  <select value={crmListId} onChange={(e) => setCrmListId(e.target.value)}>
+                    <option value="">{d.crmLists.length ? "Choose a saved list…" : "No saved lists yet (make one in Admin → CRM → Lists)"}</option>
+                    {d.crmLists.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+                  </select>
+                </div>
+                <button
+                  className="btn primary"
+                  disabled={busy || !crmListId}
+                  onClick={() => call("/recipients", { source: "crm", listId: crmListId }, (b) => `Found ${b.found} contacts, added ${b.added} (duplicates skipped${b.alreadySuppressed ? `, ${b.alreadySuppressed} already on the do-not-email list` : ""}${b.skippedCompanies ? `; ${b.skippedCompanies} companies left out as sole traders or "not a fit"` : ""}).`)}
+                >
+                  Add from CRM list
+                </button>
+              </div>
               <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "flex-end" }}>
                 <div className="field" style={{ margin: 0, flex: "1 1 200px" }}>
                   <label>HubSpot list ID</label>

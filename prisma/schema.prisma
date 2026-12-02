@@ -732,6 +732,102 @@ model EmailSuppression {
   @@map("email_suppressions")
 }
 
+// --- Marketing: templates and automations (admin only) -----------------------
+
+// A reusable email. Built from blocks in the admin email builder (blocks +
+// compiled html), or pasted HTML (html only). Placeholders are filled per
+// recipient: {{greeting}}, {{first_name}}, {{venue_name}},
+// {{first_line_paragraph}}, {{postal_address}}, {{unsubscribe_url}}.
+model EmailTemplate {
+  id          String       @id @default(uuid())
+  name        String
+  subject     String
+  previewText String?      // inbox preview line (builder emails)
+  blocks      Json?        // builder blocks; null for pasted HTML
+  html        String       // what gets sent
+  createdById String       // AdminUser.id
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  automations Automation[]
+
+  @@map("email_templates")
+}
+
+// An email that goes out automatically, once per person, when something
+// happens (or doesn't) in the app. Checked once a day by a cron job, and on
+// demand from the admin page. Off until an admin switches it on.
+model Automation {
+  id          String           @id @default(uuid())
+  name        String
+  trigger     AutomationTrigger
+  delayDays   Int
+  templateId  String
+  template    EmailTemplate    @relation(fields: [templateId], references: [id], onDelete: Restrict)
+  enabled     Boolean          @default(false)
+  // Set when switched on. Only people who reach the delay point after this
+  // get the email, so switching on never emails everyone from the past.
+  enabledAt   DateTime?
+  lastRunAt   DateTime?
+  createdById String
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  sends       AutomationSend[]
+
+  @@map("automations")
+}
+
+model AutomationSend {
+  id             String            @id @default(uuid())
+  automationId   String
+  automation     Automation        @relation(fields: [automationId], references: [id], onDelete: Cascade)
+  targetId       String            // VenueId or WorkerProfile id
+  email          String
+  status         AutomationSendStatus
+  tokenHash      String?           @unique
+  links          Json?             // the template's links when this was sent (click tracking)
+  resendId       String?
+  error          String?
+  sentAt         DateTime?
+  firstOpenedAt  DateTime?
+  openCount      Int               @default(0)
+  firstClickedAt DateTime?
+  clickCount     Int               @default(0)
+  unsubscribedAt DateTime?
+  createdAt      DateTime          @default(now())
+  clicks         AutomationClick[]
+
+  // Each person gets each automation at most once.
+  @@unique([automationId, targetId])
+  @@index([sentAt])
+  @@map("automation_sends")
+}
+
+model AutomationClick {
+  id        String         @id @default(uuid())
+  sendId    String
+  send      AutomationSend @relation(fields: [sendId], references: [id], onDelete: Cascade)
+  linkIndex Int
+  createdAt DateTime       @default(now())
+
+  @@index([sendId])
+  @@map("automation_clicks")
+}
+
+enum AutomationTrigger {
+  venue_onboarding_incomplete
+  venue_no_shift_posted
+  venue_inactive
+  worker_onboarding_incomplete
+  worker_verification_incomplete
+  worker_payout_not_connected
+}
+
+enum AutomationSendStatus {
+  sent
+  failed
+  suppressed
+}
+
 enum NewsletterStatus {
   draft
   sending
@@ -745,4 +841,133 @@ enum NewsletterRecipientStatus {
   failed
   suppressed
   bounced
+}
+
+// --- CRM (admin only) ----------------------------------------------------------
+// Not in spec. Covered's own CRM, replacing HubSpot: companies (venue
+// prospects, signed-up venues, colleges) and their contacts, with notes and
+// an email timeline. Signed-up venues appear here automatically, linked to
+// the real Venue by venueId. Workers are not CRM records (they aren't sales
+// leads); they are reached through automations instead.
+
+model CrmCompany {
+  id             String         @id @default(uuid())
+  name           String
+  kind           CrmKind        @default(venue)
+  stage          CrmStage       @default(prospect)
+  // UK email rules (PECR): cold marketing email may go to limited companies,
+  // not to sole traders or partnerships without consent. Unknown until an
+  // admin sets it. Sole traders are never added to a newsletter from here.
+  legalForm      CrmLegalForm   @default(unknown)
+  domain         String?
+  city           String?
+  area           String?
+  venueType      String?
+  venueCategory  String?
+  cuisine        String?
+  firstLine      String?        // the personal opening line used in outreach emails
+  fitTier        String?
+  rank           Int?
+  // Education providers only
+  eduType        String?
+  eduProvision   String?
+  eduConfirmed   String?
+  eduRoute       String?
+  description    String?
+  // Links to other systems
+  venueId        String?        @unique // the app's Venue, once signed up
+  hubspotId      String?        @unique // set by the HubSpot import
+  source         String         @default("manual") // manual | hubspot_import | app_signup
+  shiftsPosted   Int            @default(0)
+  shiftsCompleted Int           @default(0)
+  signedUpAt     DateTime?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+  contacts       CrmContact[]
+  activities     CrmActivity[]
+
+  @@index([kind, stage])
+  @@index([name])
+  @@map("crm_companies")
+}
+
+model CrmContact {
+  id         String        @id @default(uuid())
+  companyId  String?
+  company    CrmCompany?   @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  email      String        @unique // lower-cased
+  firstName  String?
+  lastName   String?
+  phone      String?
+  jobTitle   String?
+  hubspotId  String?       @unique
+  source     String        @default("manual")
+  // Set by hand ("Mark as replied"); replies currently land in the info@ inbox.
+  repliedAt  DateTime?
+  createdAt  DateTime      @default(now())
+  updatedAt  DateTime      @updatedAt
+  activities CrmActivity[]
+
+  @@index([companyId])
+  @@map("crm_contacts")
+}
+
+model CrmActivity {
+  id          String           @id @default(uuid())
+  companyId   String?
+  company     CrmCompany?      @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  contactId   String?
+  contact     CrmContact?      @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  type        CrmActivityType
+  body        String?
+  createdById String?          // AdminUser.id; null for system events
+  createdAt   DateTime         @default(now())
+
+  @@index([companyId, createdAt])
+  @@index([contactId, createdAt])
+  @@map("crm_activities")
+}
+
+// A saved filter over companies, evaluated live (a "smart list").
+model CrmList {
+  id          String   @id @default(uuid())
+  name        String
+  filter      Json
+  createdById String
+  createdAt   DateTime @default(now())
+
+  @@map("crm_lists")
+}
+
+enum CrmKind {
+  venue
+  education
+}
+
+enum CrmStage {
+  prospect
+  contacted
+  in_conversation
+  signed_up
+  onboarded
+  payment_started
+  first_shift_posted
+  first_shift_completed
+  partnered
+  not_a_fit
+}
+
+enum CrmLegalForm {
+  unknown
+  limited
+  sole_trader
+}
+
+enum CrmActivityType {
+  note
+  stage_change
+  replied
+  do_not_email
+  signup
+  imported
 }
