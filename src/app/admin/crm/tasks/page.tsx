@@ -21,6 +21,19 @@ export default function TasksPage() {
   const [search, setSearch] = useState("");
   const [results, setResults] = useState<{ id: string; name: string; area: string | null }[]>([]);
   const [picked, setPicked] = useState<{ id: string; name: string } | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [emailing, setEmailing] = useState(false);
+
+  async function emailMe() {
+    setEmailing(true); setNotice(null); setError(null);
+    const res = await fetch("/api/admin/crm/tasks/digest", { method: "POST" });
+    const b = await res.json().catch(() => ({}));
+    setEmailing(false);
+    if (b.sent) return setNotice("Sent to " + b.email + ": " + b.tasks + " task" + (b.tasks === 1 ? "" : "s") + ".");
+    if (b.reason === "nothing_due") return setNotice("Nothing is due today or overdue, so there's nothing to email. (The morning email isn't sent on quiet days either.)");
+    if (b.reason === "sending_not_configured") return setError("Sending isn't set up yet: add RESEND_API_KEY and NEWSLETTER_FROM in Vercel.");
+    setError("Could not send it" + (b.detail ? ": " + b.detail : "."));
+  }
 
   const load = useCallback(async () => {
     const res = await fetch("/api/admin/crm/tasks");
@@ -45,12 +58,17 @@ export default function TasksPage() {
       <div className="content">
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px" }}>
           <h1 style={{ fontSize: "22px", margin: 0 }}>Tasks</h1>
-          {!adding && <button className="btn primary" onClick={() => setAdding(true)}>+ Add task</button>}
+          <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+            <button className="btn ghost" disabled={emailing} onClick={emailMe}>{emailing ? "Sending…" : "Email me this list"}</button>
+            {!adding && <button className="btn primary" onClick={() => setAdding(true)}>+ Add task</button>}
+          </div>
         </div>
         <p className="text-muted" style={{ fontSize: "13px" }}>
           Follow-ups for venues and colleges: calls to make, walkthroughs to send, visits to do. When someone replies to an email and you mark it
-          in the CRM, a &quot;Reply to…&quot; task is added for you automatically.
+          in the CRM, a &quot;Reply to…&quot; task is added for you automatically. Each weekday morning, if anything is due or overdue,
+          the team gets it by email.
         </p>
+        {notice && <p className="mono" style={{ color: "var(--green)", fontSize: "12.5px" }}>{notice}</p>}
         {error && <p className="mono text-error" style={{ fontSize: "12.5px" }}>{error}</p>}
 
         {adding && d && (
