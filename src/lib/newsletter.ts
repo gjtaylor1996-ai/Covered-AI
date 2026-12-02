@@ -30,6 +30,39 @@ export function newsletterFrom(): string | undefined {
 export function newsletterReplyTo(): string {
   return process.env.NEWSLETTER_REPLY_TO || CONTACT_EMAIL;
 }
+
+/**
+ * The domain replies are received on through Resend's inbound email, for
+ * example reply.coveredhouse.co.uk. Unset means replies go to the info@ inbox
+ * as before and are not detected automatically.
+ */
+export function replyDomain(): string | null {
+  const d = process.env.REPLY_TO_DOMAIN?.trim().toLowerCase();
+  return d || null;
+}
+
+/**
+ * Each email gets its own reply address, r-<32 hex>@<domain>, so a reply says
+ * exactly which email it answers. The 32 hex are the start of the SHA-256 of
+ * the email's tracking token: all lower case (mail systems often lower-case
+ * addresses) and not reversible to the token.
+ */
+export function replyAddressFor(token: string): string | null {
+  const d = replyDomain();
+  return d ? `r-${hashToken(token).slice(0, 32)}@${d}` : null;
+}
+
+/** The reference inside one of our reply addresses, or null if it isn't one. */
+export function replyRefFromAddress(address: string): string | null {
+  const d = replyDomain();
+  const m = /^<?(?:[^<]*<)?\s*r-([0-9a-f]{32})@([^>\s]+)>?\s*$/i.exec(address.trim());
+  return m && d && m[2]!.toLowerCase() === d ? m[1]!.toLowerCase() : null;
+}
+
+/** Where replies to this email go: its own address if replies are received by the app, otherwise the info@ inbox. */
+export function replyToFor(token: string): string {
+  return replyAddressFor(token) ?? newsletterReplyTo();
+}
 /** Sending needs Resend and a real sender on a verified domain. */
 export function isNewsletterSendingConfigured(): boolean {
   return isEmailConfigured() && Boolean(newsletterFrom());
@@ -157,10 +190,10 @@ export function renderNewsletter(campaign: { html: string; subject: string; link
 }
 
 /** The List-Unsubscribe headers every marketing email carries (RFC 8058 one-click). */
-export function unsubscribeHeaders(oneClickUrl: string | null): Record<string, string> | undefined {
+export function unsubscribeHeaders(oneClickUrl: string | null, replyTo?: string): Record<string, string> | undefined {
   if (!oneClickUrl) return undefined;
   return {
-    "List-Unsubscribe": `<${oneClickUrl}>, <mailto:${newsletterReplyTo()}?subject=unsubscribe>`,
+    "List-Unsubscribe": `<${oneClickUrl}>, <mailto:${replyTo ?? newsletterReplyTo()}?subject=unsubscribe>`,
     "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
   };
 }
@@ -367,8 +400,8 @@ export async function sendNextBatch(campaignId: string) {
       html: out.html,
       text: out.text,
       from: newsletterFrom(),
-      replyTo: newsletterReplyTo(),
-      headers: unsubscribeHeaders(out.oneClickUrl),
+      replyTo: replyToFor(tokenAt(i).token),
+      headers: unsubscribeHeaders(out.oneClickUrl, replyToFor(tokenAt(i).token)),
     };
   });
 

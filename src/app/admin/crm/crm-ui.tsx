@@ -11,6 +11,7 @@ const TABS = [
   { href: "/admin/crm/companies", label: "Companies" },
   { href: "/admin/crm/contacts", label: "Contacts" },
   { href: "/admin/crm/tasks", label: "Tasks" },
+  { href: "/admin/crm/replies", label: "Replies" },
   { href: "/admin/crm/lists", label: "Lists" },
   { href: "/admin/marketing", label: "Marketing →" },
 ];

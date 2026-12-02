@@ -12,6 +12,7 @@ import {
   normaliseEmail,
   remainingToday,
   renderEmail,
+  replyToFor,
   unsubscribeHeaders,
 } from "@/lib/newsletter";
 
@@ -188,7 +189,7 @@ export async function runSequence(sequenceId: string) {
     const co = e.contact.company;
     const who = { firstName: e.contact.firstName, venueName: co?.name ?? null };
     const out = renderEmail({ html: tpl.html, links: extractLinks(tpl.html) }, { ...who, firstLine: co?.firstLine ?? null }, t.token);
-    return { to: [e.contact.email], subject: renderSubject(tpl.subject, who), html: out.html, text: out.text, from: newsletterFrom(), replyTo: newsletterReplyTo(), headers: unsubscribeHeaders(out.oneClickUrl) };
+    return { to: [e.contact.email], subject: renderSubject(tpl.subject, who), html: out.html, text: out.text, from: newsletterFrom(), replyTo: replyToFor(t.token), headers: unsubscribeHeaders(out.oneClickUrl, replyToFor(t.token)) };
   };
 
   const now = new Date();

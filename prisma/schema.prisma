@@ -1111,3 +1111,32 @@ enum CrmTaskKind {
   visit
   other
 }
+
+// --- Inbound replies (admin only) -------------------------------------------------
+// Replies to newsletters, automations and sequences arrive through Resend's
+// inbound email (see src/lib/inbound.ts). One row per email received, keyed by
+// Resend's email id, so a retried webhook is never processed twice. Only a short
+// snippet is kept; the full reply is forwarded to the team's inbox.
+model InboundReply {
+  id          String          @id // Resend's id for the received email
+  receivedAt  DateTime        @default(now())
+  fromEmail   String
+  subject     String
+  snippet     String?         // the new text of the reply, quotes removed, first ~400 characters
+  outcome     InboundOutcome
+  source      String?         // newsletter | automation | sequence
+  contactId   String?
+  forwardedAt DateTime?
+  note        String?
+
+  @@index([receivedAt])
+  @@map("inbound_replies")
+}
+
+enum InboundOutcome {
+  reply        // a genuine reply: sequences stopped, task added
+  opt_out      // asked us to stop: added to the do-not-email list
+  auto_reply   // out of office and the like: logged, nothing stops
+  unmatched    // couldn't tell who it was for: just forwarded
+  ignored      // failed sender checks, so no action taken
+}

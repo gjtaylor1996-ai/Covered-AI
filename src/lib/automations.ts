@@ -10,6 +10,7 @@ import {
   normaliseEmail,
   remainingToday,
   renderEmail,
+  replyToFor,
   unsubscribeHeaders,
 } from "@/lib/newsletter";
 
@@ -216,8 +217,8 @@ export async function runAutomation(automationId: string) {
       html: out.html,
       text: out.text,
       from: newsletterFrom(),
-      replyTo: newsletterReplyTo(),
-      headers: unsubscribeHeaders(out.oneClickUrl),
+      replyTo: replyToFor(t.token),
+      headers: unsubscribeHeaders(out.oneClickUrl, replyToFor(t.token)),
     };
   });
   const result = await sendEmailBatch(messages);
