@@ -3,7 +3,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { writeAuditLog } from "@/lib/permissions";
 import { requireNewsletterAdmin } from "@/lib/newsletter-admin";
-import { STAGES, STAGE_LABELS, buildTimeline, suppressedSet } from "@/lib/crm";
+import { OUTREACH_STAGES, STAGES, STAGE_LABELS, buildTimeline, suppressedSet } from "@/lib/crm";
 
 /** A company: its details, contacts (with email status) and timeline. */
 export async function GET(request: NextRequest, { params }: { params: { id: string } }) {
@@ -44,6 +44,11 @@ export async function PATCH(request: NextRequest, { params }: { params: { id: st
   if (!parsed.success) return NextResponse.json({ error: "invalid_request" }, { status: 400 });
   const before = await db.crmCompany.findUnique({ where: { id: params.id }, select: { stage: true, venueId: true } });
   if (!before) return NextResponse.json({ error: "not_found" }, { status: 404 });
+  if (parsed.data.stage && parsed.data.stage !== before.stage) {
+    // A venue on Covered takes its stage from what it does in the app; everyone else moves between outreach stages.
+    if (before.venueId) return NextResponse.json({ error: "follows_app" }, { status: 409 });
+    if (!(OUTREACH_STAGES as string[]).includes(parsed.data.stage)) return NextResponse.json({ error: "app_stage" }, { status: 400 });
+  }
   const data = Object.fromEntries(Object.entries(parsed.data).map(([k, v]) => [k, typeof v === "string" && v === "" ? null : v]));
   await db.crmCompany.update({ where: { id: params.id }, data: data as never });
   if (parsed.data.stage && parsed.data.stage !== before.stage) {

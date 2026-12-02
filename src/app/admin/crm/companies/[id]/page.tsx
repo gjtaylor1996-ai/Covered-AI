@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { TasksPanel } from "../../tasks-panel";
 import { CrmNav, EmailStatusBadge, StageBadge, Timeline, WIDE, fmtDay, type TimelineItem } from "../../crm-ui";
 import { KIND_LABELS, LEGAL_FORM_LABELS, OUTREACH_STAGES, STAGE_LABELS, type CrmStageKey, type LegalFormKey } from "@/lib/crm-constants";
 
@@ -208,6 +209,8 @@ export default function CompanyPage({ params }: { params: { id: string } }) {
           </div>
 
           <div>
+            <div className="section-title">Follow-up tasks</div>
+            <TasksPanel companyId={params.id} />
             <div className="section-title">Notes and activity</div>
             <div className="card">
               <textarea value={note} onChange={(e) => setNote(e.target.value)} placeholder="Add a note: a call, a visit, something they said…" style={{ minHeight: "70px" }} />

@@ -6,6 +6,7 @@ import { CrmNav, WIDE, fmtDate } from "./crm-ui";
 import { STAGES, STAGE_LABELS, type CrmStageKey } from "@/lib/crm-constants";
 
 interface Overview {
+  tasks: { overdue: number; today: number };
   byStage: { kind: "venue" | "education"; stage: CrmStageKey; count: number }[];
   counts: { venues: number; colleges: number; contacts: number; companiesWithoutEmail: number; legalFormUnchecked: number };
   activity: {
@@ -15,7 +16,7 @@ interface Overview {
   }[];
 }
 
-const TITLES: Record<string, string> = { note: "Note", stage_change: "Stage changed", replied: "Replied", do_not_email: "Do not email", signup: "Signed up", imported: "Imported" };
+const TITLES: Record<string, string> = { note: "Note", stage_change: "Stage changed", replied: "Replied", do_not_email: "Do not email", signup: "Signed up", imported: "Imported", task_done: "Task done" };
 
 export default function CrmOverviewPage() {
   const [d, setD] = useState<Overview | null>(null);
@@ -42,6 +43,13 @@ export default function CrmOverviewPage() {
           !error && <p className="text-muted">Loading…</p>
         ) : (
           <>
+            <Link href="/admin/crm/tasks" className="card" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "10px", textDecoration: "none", color: "inherit", marginBottom: "12px" }}>
+              <span style={{ fontSize: "14px" }}>
+                <strong>{d.tasks.overdue + d.tasks.today === 0 ? "No tasks due" : `${d.tasks.today} due today`}</strong>
+                {d.tasks.overdue > 0 && <span className="text-error"> · {d.tasks.overdue} overdue</span>}
+              </span>
+              <span className="mono" style={{ fontSize: "12px" }}>Open tasks →</span>
+            </Link>
             <div className="stat-grid">
               <div className="stat-tile"><div className="stat-label">Venues</div><div className="stat-value">{d.counts.venues}</div></div>
               <div className="stat-tile"><div className="stat-label">Colleges</div><div className="stat-value">{d.counts.colleges}</div></div>

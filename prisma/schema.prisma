@@ -886,6 +886,7 @@ model CrmCompany {
   updatedAt      DateTime       @updatedAt
   contacts       CrmContact[]
   activities     CrmActivity[]
+  tasks          CrmTask[]
 
   @@index([kind, stage])
   @@index([name])
@@ -909,6 +910,7 @@ model CrmContact {
   updatedAt  DateTime      @updatedAt
   activities CrmActivity[]
   enrollments SequenceEnrollment[]
+  tasks      CrmTask[]
 
   @@index([companyId])
   @@map("crm_contacts")
@@ -972,6 +974,7 @@ enum CrmActivityType {
   do_not_email
   signup
   imported
+  task_done
 }
 
 // --- Sequences (admin only) ------------------------------------------------------
@@ -1076,4 +1079,35 @@ enum SequenceEnrollmentStatus {
   unsubscribed
   ineligible
   stopped_manual
+}
+
+// A follow-up for the team to do: call a venue, send a walkthrough, visit.
+// Belongs to a company, a contact, or both. dueAt is the day it is due
+// (stored at midday UTC so the date never shifts with time zones).
+model CrmTask {
+  id          String      @id @default(uuid())
+  title       String
+  kind        CrmTaskKind @default(other)
+  dueAt       DateTime
+  notes       String?
+  companyId   String?
+  company     CrmCompany? @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  contactId   String?
+  contact     CrmContact? @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  doneAt      DateTime?
+  doneById    String?     // AdminUser.id
+  createdById String?     // AdminUser.id; null when the system made it (e.g. after a reply)
+  createdAt   DateTime    @default(now())
+
+  @@index([doneAt, dueAt])
+  @@index([companyId])
+  @@index([contactId])
+  @@map("crm_tasks")
+}
+
+enum CrmTaskKind {
+  call
+  email
+  visit
+  other
 }

@@ -144,7 +144,7 @@ export async function syncVenueToCrm(venueId: string): Promise<void> {
 export interface TimelineItem {
   id: string;
   at: Date;
-  kind: "note" | "stage_change" | "replied" | "do_not_email" | "signup" | "imported" | "email";
+  kind: "note" | "stage_change" | "replied" | "do_not_email" | "signup" | "imported" | "task_done" | "email";
   title: string;
   detail?: string | null;
   contactEmail?: string | null;
@@ -213,6 +213,7 @@ function titleFor(t: string): string {
     case "do_not_email": return "Marked do not email";
     case "signup": return "Signed up";
     case "imported": return "Imported";
+    case "task_done": return "Task done";
     default: return t;
   }
 }

@@ -6,6 +6,7 @@ import { requireNewsletterAdmin } from "@/lib/newsletter-admin";
 import { buildTimeline, suppressedSet } from "@/lib/crm";
 import { suppress } from "@/lib/newsletter";
 import { stopEnrollments } from "@/lib/sequences";
+import { dueFromString, londonToday } from "@/lib/crm-tasks";
 
 export async function GET(request: NextRequest, { params }: { params: { id: string } }) {
   const auth = await requireNewsletterAdmin(request, false);
@@ -81,6 +82,15 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
     await db.crmContact.update({ where: { id: c.id }, data: { repliedAt: new Date() } });
     await db.crmActivity.create({ data: { contactId: c.id, companyId: c.companyId, type: "replied", body: d.note || null, createdById: auth.admin.id } });
     await stopEnrollments({ contactId: c.id }, "replied", "Replied");
+    // Someone replied: make sure it gets answered.
+    const who = await db.crmContact.findUnique({ where: { id: c.id }, select: { firstName: true, lastName: true, email: true } });
+    await db.crmTask.create({
+      data: {
+        title: "Reply to " + ([who?.firstName, who?.lastName].filter(Boolean).join(" ") || who?.email || "them"),
+        kind: "email", dueAt: dueFromString(londonToday()), contactId: c.id, companyId: c.companyId,
+        notes: d.note || null,
+      },
+    });
   } else {
     await suppress(c.email, "manual");
     await db.newsletterRecipient.updateMany({ where: { email: c.email, status: "queued" }, data: { status: "suppressed" } });

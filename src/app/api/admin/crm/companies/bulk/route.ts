@@ -3,7 +3,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { writeAuditLog } from "@/lib/permissions";
 import { requireNewsletterAdmin } from "@/lib/newsletter-admin";
-import { STAGES } from "@/lib/crm";
+import { OUTREACH_STAGES, STAGES } from "@/lib/crm";
 
 const schema = z.object({
   ids: z.array(z.string().uuid()).min(1).max(500),
@@ -20,6 +20,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "invalid_request" }, { status: 400 });
   }
   const { ids, stage, legalForm } = parsed.data;
+  if (stage && !(OUTREACH_STAGES as string[]).includes(stage)) return NextResponse.json({ error: "app_stage" }, { status: 400 });
   // Signed-up venues take their stage from what they do in the app, so a
   // bulk stage change leaves them alone.
   const result = await db.crmCompany.updateMany({

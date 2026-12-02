@@ -7,8 +7,10 @@ import { STAGE_LABELS, type CrmStageKey } from "@/lib/crm-constants";
 
 const TABS = [
   { href: "/admin/crm", label: "Overview" },
+  { href: "/admin/crm/pipeline", label: "Pipeline" },
   { href: "/admin/crm/companies", label: "Companies" },
   { href: "/admin/crm/contacts", label: "Contacts" },
+  { href: "/admin/crm/tasks", label: "Tasks" },
   { href: "/admin/crm/lists", label: "Lists" },
   { href: "/admin/marketing", label: "Marketing →" },
 ];
@@ -62,7 +64,7 @@ export interface TimelineItem {
 }
 
 const ICON: Record<string, string> = {
-  note: "📝", stage_change: "↗", replied: "↩", do_not_email: "⛔", signup: "★", imported: "⇣", email: "✉",
+  note: "📝", stage_change: "↗", replied: "↩", do_not_email: "⛔", signup: "★", imported: "⇣", task_done: "✔", email: "✉",
 };
 
 /** A contact's or company's history, newest first. */
@@ -75,7 +77,7 @@ export function Timeline({ items }: { items: TimelineItem[] }) {
           <div style={{ width: "22px", textAlign: "center", flexShrink: 0 }}>{ICON[t.kind] ?? "•"}</div>
           <div style={{ minWidth: 0, flex: 1 }}>
             <div style={{ fontSize: "13.5px", fontWeight: t.kind === "note" ? 400 : 600 }}>
-              {t.kind === "note" || t.kind === "stage_change" || t.kind === "do_not_email" || t.kind === "replied" ? (
+              {t.kind === "note" || t.kind === "stage_change" || t.kind === "do_not_email" || t.kind === "replied" || t.kind === "task_done" ? (
                 <>
                   <span className="mono" style={{ fontSize: "11px", textTransform: "uppercase", letterSpacing: "0.04em" }}>{t.title}</span>
                   {t.detail && <div style={{ fontWeight: 400, whiteSpace: "pre-wrap", marginTop: "2px" }}>{t.detail}</div>}
