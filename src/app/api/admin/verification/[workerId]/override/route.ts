@@ -3,7 +3,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { getSessionFromRequest } from "@/lib/auth";
 import { getAdminUser, writeAuditLog } from "@/lib/permissions";
-import { withoutRightToWorkData } from "@/lib/verification";
+import { isRecordedUnderAge, withoutRightToWorkData } from "@/lib/verification";
 
 const schema = z.object({
   field: z.enum(["rightToWorkStatus", "idVerificationStatus", "dbsStatus"]),
@@ -37,6 +37,9 @@ export async function POST(
   }
 
   const { field, status, reason } = parsed.data;
+  if (status === "verified" && isRecordedUnderAge(worker.rightToWorkDob)) {
+    return NextResponse.json({ error: "under_age" }, { status: 422 });
+  }
   const updated = await db.workerProfile.update({
     where: { id: worker.id },
     data: { [field]: status },

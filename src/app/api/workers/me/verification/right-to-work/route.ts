@@ -5,6 +5,7 @@ import { getSessionFromRequest } from "@/lib/auth";
 import { getWorkerProfile } from "@/lib/permissions";
 import { isWithinResubmissionCooldown, withoutRightToWorkData } from "@/lib/verification";
 import { encryptField } from "@/lib/field-encryption";
+import { ageFromDob, isUnderAge } from "@/lib/age";
 
 const shareCodeSchema = z.object({
   method: z.literal("share_code"),
@@ -61,11 +62,14 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "invalid_request" }, { status: 400 });
   }
 
-  const dob = new Date(parsed.data.dateOfBirth);
-  if (Number.isNaN(dob.getTime())) {
+  const dob = parsed.data.dateOfBirth;
+  if (ageFromDob(dob) === null) {
     return NextResponse.json({ error: "invalid_request" }, { status: 400 });
   }
-  const encryptedDob = encryptField(dob.toISOString().slice(0, 10));
+  if (isUnderAge(dob)) {
+    return NextResponse.json({ error: "under_age" }, { status: 422 });
+  }
+  const encryptedDob = encryptField(dob);
 
   const base = {
     rightToWorkStatus: "pending" as const,

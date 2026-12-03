@@ -1,5 +1,6 @@
 "use client";
 
+import { UNDER_AGE_MESSAGE } from "@/lib/age";
 import { useEffect, useState } from "react";
 import { WORKER_ROLE_LABELS, type WeeklyAvailability, type WorkerRoleKey } from "@/lib/types";
 import { TimeInput } from "@/components/TimeInput";
@@ -105,7 +106,9 @@ export function VerificationPanel() {
     setBusy(false);
     if (!res.ok) {
       setError(
-        body.error === "resubmission_cooldown"
+        body.error === "under_age"
+          ? UNDER_AGE_MESSAGE
+          : body.error === "resubmission_cooldown"
           ? "Please wait before resubmitting."
           : "Could not start ID verification — check your Persona setup in .env."
       );
@@ -136,7 +139,9 @@ export function VerificationPanel() {
     if (!res.ok) {
       const body = await res.json().catch(() => ({}));
       setError(
-        body.error === "resubmission_cooldown"
+        body.error === "under_age"
+          ? UNDER_AGE_MESSAGE
+          : body.error === "resubmission_cooldown"
           ? "Please wait before resubmitting."
           : rtwMethod === "share_code"
           ? "Could not submit — check the share code format (9 characters)."

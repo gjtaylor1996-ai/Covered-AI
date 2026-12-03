@@ -8,7 +8,7 @@ import { isWorkerDoubleBooked } from "@/lib/shift-time";
 import { computeShiftAmounts } from "@/lib/payments";
 import { getBusinessRules } from "@/config/business-rules";
 import { sendPushToWorker } from "@/lib/push";
-import { isFullyVerified } from "@/lib/verification";
+import { isFullyVerified, isRecordedUnderAge } from "@/lib/verification";
 import { WORKER_ROLE_LABELS } from "@/lib/types";
 
 const offerSchema = z.object({ workerId: z.string().uuid() });
@@ -55,7 +55,7 @@ export async function POST(
 
   // Search already hides unverified workers; this stops an offer reaching
   // one by id (spec §8.6).
-  if (!isFullyVerified(worker)) {
+  if (!isFullyVerified(worker) || isRecordedUnderAge(worker.rightToWorkDob)) {
     return NextResponse.json({ error: "worker_not_verified" }, { status: 422 });
   }
 

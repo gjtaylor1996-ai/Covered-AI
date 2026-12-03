@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { WORKER_ROLE_LABELS, type WorkerRoleKey } from "@/lib/types";
 import { AppHeader } from "@/components/AppHeader";
+import { isUnderAge } from "@/lib/age";
 
 type VerificationField = "rightToWorkStatus" | "idVerificationStatus" | "dbsStatus";
 
@@ -72,7 +73,8 @@ export default function AdminVerificationPage() {
     });
     setBusyKey(null);
     if (!res.ok) {
-      setError("Could not record that decision.");
+      const body = await res.json().catch(() => ({}));
+      setError(body.error === "under_age" ? "This worker's date of birth shows they are under 18, so they can't be approved." : "Could not record that decision.");
       return;
     }
     setReasons((r) => {
@@ -119,6 +121,12 @@ export default function AdminVerificationPage() {
                   </div>
                 </div>
               </div>
+
+              {w.rightToWorkDob && isUnderAge(w.rightToWorkDob.slice(0, 10)) && (
+                <p className="mono text-error" style={{ fontSize: "12.5px", margin: "8px 0 0" }}>
+                  Under 18 on the date of birth given: do not approve.
+                </p>
+              )}
 
               {w.idVerificationStatus === "pending" && (
                 <div className="verification-item">

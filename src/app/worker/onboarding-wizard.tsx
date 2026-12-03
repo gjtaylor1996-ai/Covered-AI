@@ -1,5 +1,6 @@
 "use client";
 
+import { UNDER_AGE_MESSAGE } from "@/lib/age";
 import { useState } from "react";
 import { WORKER_ROLE_LABELS, type WeeklyAvailability, type WorkerRoleKey } from "@/lib/types";
 import { TimeInput } from "@/components/TimeInput";
@@ -130,7 +131,9 @@ export function OnboardingWizard({
     if (!res.ok) {
       setIdSubmitted(false);
       setError(
-        body.error === "resubmission_cooldown"
+        body.error === "under_age"
+          ? UNDER_AGE_MESSAGE
+          : body.error === "resubmission_cooldown"
           ? "Please wait before resubmitting."
           : "Could not start ID verification."
       );
@@ -154,7 +157,8 @@ export function OnboardingWizard({
     });
     setBusy(false);
     if (!res.ok) {
-      setError("Could not submit — check the fields.");
+      const body = await res.json().catch(() => ({}));
+      setError(body.error === "under_age" ? UNDER_AGE_MESSAGE : "Could not submit — check the fields.");
       return;
     }
     setRtwSubmitted(true);
