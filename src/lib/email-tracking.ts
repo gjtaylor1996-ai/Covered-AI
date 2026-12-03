@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { isTooSoon } from "@/lib/click-filter";
 import { hashToken, suppress } from "@/lib/newsletter";
 import { stopEnrollmentsForEmail } from "@/lib/sequences";
 
@@ -9,21 +10,28 @@ import { stopEnrollmentsForEmail } from "@/lib/sequences";
 export async function recordOpen(token: string): Promise<void> {
   const tokenHash = hashToken(token);
   const now = new Date();
+  const select = { id: true, sentAt: true, firstOpenedAt: true, laterOpenedAt: true } as const;
+  const changes = (row: { sentAt: Date | null; firstOpenedAt: Date | null; laterOpenedAt: Date | null }) => ({
+    openCount: { increment: 1 },
+    ...(row.firstOpenedAt ? {} : { firstOpenedAt: now }),
+    // Kept separately so an automatic open on arrival doesn't hide a later real one.
+    ...(row.sentAt && !isTooSoon(row.sentAt, now)
+      ? { laterOpenCount: { increment: 1 }, ...(row.laterOpenedAt ? {} : { laterOpenedAt: now }) }
+      : {}),
+  });
 
-  const r = await db.newsletterRecipient.findUnique({ where: { tokenHash }, select: { id: true, firstOpenedAt: true } });
+  const r = await db.newsletterRecipient.findUnique({ where: { tokenHash }, select });
   if (r) {
-    await db.newsletterRecipient.update({ where: { id: r.id }, data: { openCount: { increment: 1 }, ...(r.firstOpenedAt ? {} : { firstOpenedAt: now }) } });
+    await db.newsletterRecipient.update({ where: { id: r.id }, data: changes(r) });
     return;
   }
-  const a = await db.automationSend.findUnique({ where: { tokenHash }, select: { id: true, firstOpenedAt: true } });
+  const a = await db.automationSend.findUnique({ where: { tokenHash }, select });
   if (a) {
-    await db.automationSend.update({ where: { id: a.id }, data: { openCount: { increment: 1 }, ...(a.firstOpenedAt ? {} : { firstOpenedAt: now }) } });
+    await db.automationSend.update({ where: { id: a.id }, data: changes(a) });
     return;
   }
-  const s = await db.sequenceSend.findUnique({ where: { tokenHash }, select: { id: true, firstOpenedAt: true } });
-  if (s) {
-    await db.sequenceSend.update({ where: { id: s.id }, data: { openCount: { increment: 1 }, ...(s.firstOpenedAt ? {} : { firstOpenedAt: now }) } });
-  }
+  const s = await db.sequenceSend.findUnique({ where: { tokenHash }, select });
+  if (s) await db.sequenceSend.update({ where: { id: s.id }, data: changes(s) });
 }
 
 /**

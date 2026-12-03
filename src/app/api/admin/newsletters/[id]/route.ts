@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { writeAuditLog } from "@/lib/permissions";
 import { requireNewsletterAdmin } from "@/lib/newsletter-admin";
-import { withRealClicks } from "@/lib/click-filter";
+import { ENGAGEMENT_SELECT, withLikelyReal } from "@/lib/click-filter";
 import { campaignStats, isNewsletterSendingConfigured, linkStats, remainingToday, renderNewsletter } from "@/lib/newsletter";
 
 /** One campaign: stats, per-link clicks, recipients, and a preview. */
@@ -14,16 +14,16 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
   const links = c.links as string[];
   const recipients = await db.newsletterRecipient.findMany({
     where: { campaignId: c.id },
-    orderBy: [{ firstOpenedAt: { sort: "desc", nulls: "last" } }, { createdAt: "asc" }],
+    orderBy: { createdAt: "asc" },
     select: {
-      id: true, email: true, venueName: true, status: true, error: true, sentAt: true,
-      firstOpenedAt: true, openCount: true, unsubscribedAt: true, clicks: { select: { linkIndex: true, createdAt: true } },
+      id: true, email: true, venueName: true, status: true, error: true, unsubscribedAt: true, ...ENGAGEMENT_SELECT,
     },
   });
-  // Likely real clickers first; the sort is stable, so the order above holds otherwise.
+  // Likely real clickers first, then likely real opens; otherwise the order added.
+  const time = (d: Date | null) => d?.getTime() ?? 0;
   const shownRecipients = recipients
-    .map(withRealClicks)
-    .sort((a, b) => (b.firstClickedAt?.getTime() ?? 0) - (a.firstClickedAt?.getTime() ?? 0));
+    .map(withLikelyReal)
+    .sort((a, b) => time(b.firstClickedAt) - time(a.firstClickedAt) || time(b.firstOpenedAt) - time(a.firstOpenedAt));
   const sample = recipients.find((r) => r.venueName) ?? null;
   const preview = renderNewsletter(
     { html: c.html, subject: c.subject, links },

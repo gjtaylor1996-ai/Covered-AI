@@ -698,6 +698,9 @@ model NewsletterRecipient {
   sentAt           DateTime?
   firstOpenedAt    DateTime?
   openCount        Int                 @default(0)
+  // Opens at least a minute after sending; earlier ones are likely automatic.
+  laterOpenedAt    DateTime?
+  laterOpenCount   Int                 @default(0)
   firstClickedAt   DateTime?
   clickCount       Int                 @default(0)
   unsubscribedAt   DateTime?
@@ -791,6 +794,9 @@ model AutomationSend {
   sentAt         DateTime?
   firstOpenedAt  DateTime?
   openCount      Int               @default(0)
+  // Opens at least a minute after sending; earlier ones are likely automatic.
+  laterOpenedAt  DateTime?
+  laterOpenCount Int               @default(0)
   firstClickedAt DateTime?
   clickCount     Int               @default(0)
   unsubscribedAt DateTime?
@@ -1050,6 +1056,9 @@ model SequenceSend {
   sentAt         DateTime?
   firstOpenedAt  DateTime?
   openCount      Int                @default(0)
+  // Opens at least a minute after sending; earlier ones are likely automatic.
+  laterOpenedAt  DateTime?
+  laterOpenCount Int                @default(0)
   firstClickedAt DateTime?
   clickCount     Int                @default(0)
   unsubscribedAt DateTime?

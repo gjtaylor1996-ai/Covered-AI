@@ -11,9 +11,9 @@ interface Detail {
     template: { id: string; name: string; subject: string };
   };
   trigger: { label: string; audience: string; description: string; delayHelp: string };
-  stats: { sent: number; failed: number; suppressed: number; opened: number; clicked: number; automaticOnly: number; unsubscribed: number; openRate: number; clickRate: number };
+  stats: { sent: number; failed: number; suppressed: number; opened: number; openedAutomaticOnly: number; clicked: number; automaticOnly: number; unsubscribed: number; openRate: number; clickRate: number };
   upcoming: { count: number; sample: string[] };
-  sends: { id: string; email: string; status: string; error: string | null; sentAt: string | null; firstOpenedAt: string | null; firstClickedAt: string | null; clickCount: number; automaticClicks: number; unsubscribedAt: string | null }[];
+  sends: { id: string; email: string; status: string; error: string | null; sentAt: string | null; firstOpenedAt: string | null; automaticOpenOnly: boolean; firstClickedAt: string | null; clickCount: number; automaticClicks: number; unsubscribedAt: string | null }[];
   templates: { id: string; name: string }[];
   sending: { configured: boolean; remainingToday: number };
 }
@@ -108,7 +108,7 @@ export default function AutomationPage({ params }: { params: { id: string } }) {
 
         <div className="stat-grid" style={{ marginTop: "14px" }}>
           <div className="stat-tile"><div className="stat-label">Sent</div><div className="stat-value">{s.sent}</div></div>
-          <div className="stat-tile"><div className="stat-label">Opened</div><div className="stat-value">{s.openRate}%</div><div className="text-muted" style={{ fontSize: "11.5px" }}>{s.opened} people</div></div>
+          <div className="stat-tile"><div className="stat-label">Opened</div><div className="stat-value">{s.openRate}%</div><div className="text-muted" style={{ fontSize: "11.5px" }}>{s.opened} {s.opened === 1 ? "person" : "people"}{s.openedAutomaticOnly > 0 && ` · ${s.openedAutomaticOnly} more automatic only`}</div></div>
           <div className="stat-tile"><div className="stat-label">Clicked</div><div className="stat-value">{s.clickRate}%</div><div className="text-muted" style={{ fontSize: "11.5px" }}>{s.clicked} {s.clicked === 1 ? "person" : "people"}{s.automaticOnly > 0 && ` · ${s.automaticOnly} more automatic only`}</div></div>
           <div className="stat-tile"><div className="stat-label">Unsubscribed</div><div className="stat-value">{s.unsubscribed}</div></div>
           <div className="stat-tile"><div className="stat-label">{a.enabled ? "Due to send" : "Would qualify now"}</div><div className="stat-value">{d.upcoming.count}</div></div>
@@ -174,7 +174,7 @@ export default function AutomationPage({ params }: { params: { id: string } }) {
                     {r.error && <div className="text-error" style={{ fontSize: "11px", marginTop: "4px" }}>{r.error}</div>}
                   </td>
                   <td style={{ padding: "8px" }}>{fmt(r.sentAt)}</td>
-                  <td style={{ padding: "8px" }}>{fmt(r.firstOpenedAt)}</td>
+                  <td style={{ padding: "8px" }}>{fmt(r.firstOpenedAt)}{r.automaticOpenOnly && <span className="text-muted">automatic only</span>}</td>
                   <td style={{ padding: "8px 14px" }}>{fmt(r.firstClickedAt)}{r.clickCount > 1 ? ` (×${r.clickCount})` : ""}{!r.firstClickedAt && r.automaticClicks > 0 && <span className="text-muted">automatic only</span>}</td>
                 </tr>
               ))}

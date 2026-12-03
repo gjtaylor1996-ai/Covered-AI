@@ -3,7 +3,7 @@ import { db } from "@/lib/db";
 import { isEmailConfigured, sendEmailBatch, type EmailMessage } from "@/lib/email";
 import { getSiteUrl } from "@/lib/site-url";
 import { CONTACT_EMAIL } from "@/lib/contact";
-import { countClickers, splitClicks } from "@/lib/click-filter";
+import { countEngagement, ENGAGEMENT_SELECT, splitClicks } from "@/lib/click-filter";
 
 // Venue newsletters, sent from the app through Resend (admin only).
 //
@@ -449,14 +449,14 @@ export async function retryFailed(campaignId: string) {
 // ---- Analytics -----------------------------------------------------------------
 
 export async function campaignStats(campaignId: string) {
-  const [byStatus, opened, clickedRows, unsubscribed] = await Promise.all([
+  const [byStatus, engaged, unsubscribed] = await Promise.all([
     db.newsletterRecipient.groupBy({ by: ["status"], where: { campaignId }, _count: true }),
-    db.newsletterRecipient.count({ where: { campaignId, firstOpenedAt: { not: null } } }),
-    db.newsletterRecipient.findMany({ where: { campaignId, firstClickedAt: { not: null } }, select: { sentAt: true, clicks: { select: { linkIndex: true, createdAt: true } } } }),
+    // Every click also sets firstOpenedAt, so this covers clickers too.
+    db.newsletterRecipient.findMany({ where: { campaignId, firstOpenedAt: { not: null } }, select: ENGAGEMENT_SELECT }),
     db.newsletterRecipient.count({ where: { campaignId, unsubscribedAt: { not: null } } }),
   ]);
   const count = (s: string) => byStatus.find((b) => b.status === s)?._count ?? 0;
-  const { clicked, automaticOnly } = countClickers(clickedRows);
+  const { opened, openedAutomaticOnly, clicked, automaticOnly } = countEngagement(engaged);
   // "sent" here means delivered (not bounced); rates are out of delivered emails.
   const attempted = count("sent") + count("bounced");
   const sent = count("sent");
@@ -471,6 +471,7 @@ export async function campaignStats(campaignId: string) {
     bounced: count("bounced"),
     attempted,
     opened,
+    openedAutomaticOnly,
     clicked,
     automaticOnly,
     unsubscribed,

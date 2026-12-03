@@ -3,16 +3,16 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AppHeader } from "@/components/AppHeader";
-import { AUTO_CLICK_SECONDS, BURST_LINKS, BURST_SECONDS } from "@/lib/click-filter";
+import { AUTO_SECONDS, BURST_LINKS, BURST_SECONDS } from "@/lib/click-filter";
 
 interface Stats {
   total: number; queued: number; sending: number; sent: number; attempted: number; failed: number; suppressed: number; bounced: number;
-  opened: number; clicked: number; automaticOnly: number; unsubscribed: number; openRate: number; clickRate: number; unsubscribeRate: number;
+  opened: number; openedAutomaticOnly: number; clicked: number; automaticOnly: number; unsubscribed: number; openRate: number; clickRate: number; unsubscribeRate: number;
 }
 interface LinkStat { index: number; url: string; clicks: number; uniqueClicks: number; automaticClicks: number }
 interface Recipient {
   id: string; email: string; venueName: string | null; status: string; error: string | null; sentAt: string | null;
-  firstOpenedAt: string | null; openCount: number; firstClickedAt: string | null; clickCount: number; automaticClicks: number; unsubscribedAt: string | null;
+  firstOpenedAt: string | null; openCount: number; automaticOpenOnly: boolean; firstClickedAt: string | null; clickCount: number; automaticClicks: number; unsubscribedAt: string | null;
 }
 interface Detail {
   campaign: { id: string; name: string; subject: string; status: string; createdAt: string; firstSentAt: string | null };
@@ -130,15 +130,15 @@ export default function AdminNewsletterPage({ params }: { params: { id: string }
         {/* ---- Analytics ---- */}
         <div className="stat-grid" style={{ marginTop: "16px" }}>
           <div className="stat-tile"><div className="stat-label">Sent</div><div className="stat-value">{s.attempted}</div>{s.bounced > 0 && <div className="text-muted" style={{ fontSize: "11.5px" }}>{s.bounced} bounced</div>}</div>
-          <div className="stat-tile"><div className="stat-label">Opened</div><div className="stat-value">{s.openRate}%</div><div className="text-muted" style={{ fontSize: "11.5px" }}>{s.opened} people</div></div>
+          <div className="stat-tile"><div className="stat-label">Opened</div><div className="stat-value">{s.openRate}%</div><div className="text-muted" style={{ fontSize: "11.5px" }}>{s.opened} {s.opened === 1 ? "person" : "people"}{s.openedAutomaticOnly > 0 && ` · ${s.openedAutomaticOnly} more automatic only`}</div></div>
           <div className="stat-tile"><div className="stat-label">Clicked</div><div className="stat-value">{s.clickRate}%</div><div className="text-muted" style={{ fontSize: "11.5px" }}>{s.clicked} {s.clicked === 1 ? "person" : "people"}{s.automaticOnly > 0 && ` · ${s.automaticOnly} more automatic only`}</div></div>
           <div className="stat-tile"><div className="stat-label">Unsubscribed</div><div className="stat-value">{s.unsubscribed}</div><div className="text-muted" style={{ fontSize: "11.5px" }}>{s.unsubscribeRate}%</div></div>
           <div className="stat-tile"><div className="stat-label">Still to send</div><div className="stat-value">{s.queued}</div><div className="text-muted" style={{ fontSize: "11.5px" }}>of {s.total} recipients</div></div>
         </div>
         <p className="text-muted" style={{ fontSize: "11.5px", marginTop: "6px" }}>
-          Opens are approximate: some mail apps and security checks load images automatically, and others block them. A click
-          always counts as an open. Clicks leave out likely automatic ones: any within {AUTO_CLICK_SECONDS} seconds of sending, or{" "}
-          {BURST_LINKS} or more different links within {BURST_SECONDS} seconds. This is judged on timing, so it can be wrong. {s.failed + s.bounced + s.suppressed > 0 && `${s.failed} failed · ${s.bounced} bounced · ${s.suppressed} skipped (unsubscribed or bounced before).`}
+          Likely automatic activity is left out: opens and clicks within {AUTO_SECONDS} seconds of sending, and {BURST_LINKS} or more
+          different links clicked within {BURST_SECONDS} seconds. A real click counts as an open. This is judged on timing, so it
+          can be wrong, and opens are the rougher figure: some mail apps load images later by themselves, and others block them. {s.failed + s.bounced + s.suppressed > 0 && `${s.failed} failed · ${s.bounced} bounced · ${s.suppressed} skipped (unsubscribed or bounced before).`}
         </p>
 
         {/* ---- Send ---- */}
@@ -265,7 +265,7 @@ export default function AdminNewsletterPage({ params }: { params: { id: string }
                     <span className={`badge ${r.unsubscribedAt ? "pending" : RECIPIENT_BADGE[r.status] ?? "pending"}`} style={{ marginTop: 0 }}>{r.unsubscribedAt ? "unsubscribed" : r.status}</span>
                     {r.error && <div className="text-error" style={{ fontSize: "11px", marginTop: "4px" }}>{r.error}</div>}
                   </td>
-                  <td style={{ padding: "8px" }}>{r.firstOpenedAt ? `${fmt(r.firstOpenedAt)}${r.openCount > 1 ? ` (×${r.openCount})` : ""}` : ""}</td>
+                  <td style={{ padding: "8px" }}>{r.firstOpenedAt ? `${fmt(r.firstOpenedAt)}${r.openCount > 1 ? ` (×${r.openCount})` : ""}` : r.automaticOpenOnly ? <span className="text-muted">automatic only</span> : ""}</td>
                   <td style={{ padding: "8px 14px" }}>{r.firstClickedAt ? `${fmt(r.firstClickedAt)}${r.clickCount > 1 ? ` (×${r.clickCount})` : ""}` : r.automaticClicks > 0 ? <span className="text-muted">automatic only</span> : ""}</td>
                 </tr>
               ))}
