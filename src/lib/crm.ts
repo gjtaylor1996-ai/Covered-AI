@@ -1,3 +1,4 @@
+import { splitClicks } from "@/lib/click-filter";
 import type { CrmKind, CrmLegalForm, CrmStage, Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 
@@ -167,16 +168,16 @@ export async function buildTimeline(where: { companyId?: string; contactId?: str
     ? await Promise.all([
         db.newsletterRecipient.findMany({
           where: { email: { in: emails }, sentAt: { not: null } },
-          select: { id: true, email: true, sentAt: true, firstOpenedAt: true, firstClickedAt: true, unsubscribedAt: true, campaign: { select: { subject: true } } },
+          select: { id: true, email: true, sentAt: true, firstOpenedAt: true, unsubscribedAt: true, clicks: { select: { linkIndex: true, createdAt: true } }, campaign: { select: { subject: true } } },
         }),
         db.automationSend.findMany({
           where: { email: { in: emails }, status: "sent" },
-          select: { id: true, email: true, sentAt: true, firstOpenedAt: true, firstClickedAt: true, unsubscribedAt: true, automation: { select: { name: true, template: { select: { subject: true } } } } },
+          select: { id: true, email: true, sentAt: true, firstOpenedAt: true, unsubscribedAt: true, clicks: { select: { linkIndex: true, createdAt: true } }, automation: { select: { name: true, template: { select: { subject: true } } } } },
         }),
         db.sequenceSend.findMany({
           where: { email: { in: emails }, status: "sent" },
           select: {
-            id: true, email: true, sentAt: true, position: true, firstOpenedAt: true, firstClickedAt: true, unsubscribedAt: true,
+            id: true, email: true, sentAt: true, position: true, firstOpenedAt: true, unsubscribedAt: true, clicks: { select: { linkIndex: true, createdAt: true } },
             enrollment: { select: { sequence: { select: { name: true, steps: { select: { position: true, template: { select: { subject: true } } } } } } } },
           },
         }),
@@ -189,17 +190,17 @@ export async function buildTimeline(where: { companyId?: string; contactId?: str
     })),
     ...newsletters.map((n): TimelineItem => ({
       id: n.id, at: n.sentAt!, kind: "email", title: `Newsletter: ${n.campaign.subject}`, contactEmail: n.email,
-      opened: Boolean(n.firstOpenedAt), clicked: Boolean(n.firstClickedAt), unsubscribed: Boolean(n.unsubscribedAt),
+      opened: Boolean(n.firstOpenedAt), clicked: splitClicks(n.sentAt, n.clicks).real.length > 0, unsubscribed: Boolean(n.unsubscribedAt),
     })),
     ...automations.map((a): TimelineItem => ({
       id: a.id, at: a.sentAt!, kind: "email", title: `Automated email: ${a.automation.template.subject}`, detail: a.automation.name, contactEmail: a.email,
-      opened: Boolean(a.firstOpenedAt), clicked: Boolean(a.firstClickedAt), unsubscribed: Boolean(a.unsubscribedAt),
+      opened: Boolean(a.firstOpenedAt), clicked: splitClicks(a.sentAt, a.clicks).real.length > 0, unsubscribed: Boolean(a.unsubscribedAt),
     })),
     ...sequences.map((q): TimelineItem => ({
       id: q.id, at: q.sentAt!, kind: "email",
       title: `Sequence email ${q.position + 1}: ${q.enrollment.sequence.steps.find((s) => s.position === q.position)?.template.subject ?? ""}`,
       detail: q.enrollment.sequence.name, contactEmail: q.email,
-      opened: Boolean(q.firstOpenedAt), clicked: Boolean(q.firstClickedAt), unsubscribed: Boolean(q.unsubscribedAt),
+      opened: Boolean(q.firstOpenedAt), clicked: splitClicks(q.sentAt, q.clicks).real.length > 0, unsubscribed: Boolean(q.unsubscribedAt),
     })),
   ];
   return items.sort((a, b) => b.at.getTime() - a.at.getTime()).slice(0, 200);

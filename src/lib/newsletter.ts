@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { isEmailConfigured, sendEmailBatch, type EmailMessage } from "@/lib/email";
 import { getSiteUrl } from "@/lib/site-url";
 import { CONTACT_EMAIL } from "@/lib/contact";
+import { countClickers, splitClicks } from "@/lib/click-filter";
 
 // Venue newsletters, sent from the app through Resend (admin only).
 //
@@ -448,13 +449,14 @@ export async function retryFailed(campaignId: string) {
 // ---- Analytics -----------------------------------------------------------------
 
 export async function campaignStats(campaignId: string) {
-  const [byStatus, opened, clicked, unsubscribed] = await Promise.all([
+  const [byStatus, opened, clickedRows, unsubscribed] = await Promise.all([
     db.newsletterRecipient.groupBy({ by: ["status"], where: { campaignId }, _count: true }),
     db.newsletterRecipient.count({ where: { campaignId, firstOpenedAt: { not: null } } }),
-    db.newsletterRecipient.count({ where: { campaignId, firstClickedAt: { not: null } } }),
+    db.newsletterRecipient.findMany({ where: { campaignId, firstClickedAt: { not: null } }, select: { sentAt: true, clicks: { select: { linkIndex: true, createdAt: true } } } }),
     db.newsletterRecipient.count({ where: { campaignId, unsubscribedAt: { not: null } } }),
   ]);
   const count = (s: string) => byStatus.find((b) => b.status === s)?._count ?? 0;
+  const { clicked, automaticOnly } = countClickers(clickedRows);
   // "sent" here means delivered (not bounced); rates are out of delivered emails.
   const attempted = count("sent") + count("bounced");
   const sent = count("sent");
@@ -470,6 +472,7 @@ export async function campaignStats(campaignId: string) {
     attempted,
     opened,
     clicked,
+    automaticOnly,
     unsubscribed,
     openRate: rate(opened),
     clickRate: rate(clicked),
@@ -478,20 +481,17 @@ export async function campaignStats(campaignId: string) {
 }
 
 export async function linkStats(campaignId: string, links: string[]) {
-  const rows = await db.newsletterClick.groupBy({
-    by: ["linkIndex"],
-    where: { recipient: { campaignId } },
-    _count: true,
+  const rows = await db.newsletterRecipient.findMany({
+    where: { campaignId, firstClickedAt: { not: null } },
+    select: { sentAt: true, clicks: { select: { linkIndex: true, createdAt: true } } },
   });
-  const unique = await db.newsletterClick.findMany({
-    where: { recipient: { campaignId } },
-    distinct: ["recipientId", "linkIndex"],
-    select: { linkIndex: true },
-  });
+  const split = rows.map((r) => splitClicks(r.sentAt, r.clicks));
   return links.map((url, i) => ({
     index: i,
     url,
-    clicks: rows.find((r) => r.linkIndex === i)?._count ?? 0,
-    uniqueClicks: unique.filter((u) => u.linkIndex === i).length,
+    // "clicks" and "uniqueClicks" count likely real clicks only.
+    clicks: split.reduce((n, s) => n + s.real.filter((c) => c.linkIndex === i).length, 0),
+    uniqueClicks: split.filter((s) => s.real.some((c) => c.linkIndex === i)).length,
+    automaticClicks: split.reduce((n, s) => n + s.automatic.filter((c) => c.linkIndex === i).length, 0),
   }));
 }

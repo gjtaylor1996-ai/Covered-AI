@@ -3,15 +3,16 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AppHeader } from "@/components/AppHeader";
+import { AUTO_CLICK_SECONDS, BURST_LINKS, BURST_SECONDS } from "@/lib/click-filter";
 
 interface Stats {
   total: number; queued: number; sending: number; sent: number; attempted: number; failed: number; suppressed: number; bounced: number;
-  opened: number; clicked: number; unsubscribed: number; openRate: number; clickRate: number; unsubscribeRate: number;
+  opened: number; clicked: number; automaticOnly: number; unsubscribed: number; openRate: number; clickRate: number; unsubscribeRate: number;
 }
-interface LinkStat { index: number; url: string; clicks: number; uniqueClicks: number }
+interface LinkStat { index: number; url: string; clicks: number; uniqueClicks: number; automaticClicks: number }
 interface Recipient {
   id: string; email: string; venueName: string | null; status: string; error: string | null; sentAt: string | null;
-  firstOpenedAt: string | null; openCount: number; firstClickedAt: string | null; clickCount: number; unsubscribedAt: string | null;
+  firstOpenedAt: string | null; openCount: number; firstClickedAt: string | null; clickCount: number; automaticClicks: number; unsubscribedAt: string | null;
 }
 interface Detail {
   campaign: { id: string; name: string; subject: string; status: string; createdAt: string; firstSentAt: string | null };
@@ -130,13 +131,14 @@ export default function AdminNewsletterPage({ params }: { params: { id: string }
         <div className="stat-grid" style={{ marginTop: "16px" }}>
           <div className="stat-tile"><div className="stat-label">Sent</div><div className="stat-value">{s.attempted}</div>{s.bounced > 0 && <div className="text-muted" style={{ fontSize: "11.5px" }}>{s.bounced} bounced</div>}</div>
           <div className="stat-tile"><div className="stat-label">Opened</div><div className="stat-value">{s.openRate}%</div><div className="text-muted" style={{ fontSize: "11.5px" }}>{s.opened} people</div></div>
-          <div className="stat-tile"><div className="stat-label">Clicked</div><div className="stat-value">{s.clickRate}%</div><div className="text-muted" style={{ fontSize: "11.5px" }}>{s.clicked} people</div></div>
+          <div className="stat-tile"><div className="stat-label">Clicked</div><div className="stat-value">{s.clickRate}%</div><div className="text-muted" style={{ fontSize: "11.5px" }}>{s.clicked} {s.clicked === 1 ? "person" : "people"}{s.automaticOnly > 0 && ` · ${s.automaticOnly} more automatic only`}</div></div>
           <div className="stat-tile"><div className="stat-label">Unsubscribed</div><div className="stat-value">{s.unsubscribed}</div><div className="text-muted" style={{ fontSize: "11.5px" }}>{s.unsubscribeRate}%</div></div>
           <div className="stat-tile"><div className="stat-label">Still to send</div><div className="stat-value">{s.queued}</div><div className="text-muted" style={{ fontSize: "11.5px" }}>of {s.total} recipients</div></div>
         </div>
         <p className="text-muted" style={{ fontSize: "11.5px", marginTop: "6px" }}>
-          Opens are approximate: some mail apps (notably Apple Mail) load images automatically, and others block them. A click
-          always counts as an open. {s.failed + s.bounced + s.suppressed > 0 && `${s.failed} failed · ${s.bounced} bounced · ${s.suppressed} skipped (unsubscribed or bounced before).`}
+          Opens are approximate: some mail apps and security checks load images automatically, and others block them. A click
+          always counts as an open. Clicks leave out likely automatic ones: any within {AUTO_CLICK_SECONDS} seconds of sending, or{" "}
+          {BURST_LINKS} or more different links within {BURST_SECONDS} seconds. This is judged on timing, so it can be wrong. {s.failed + s.bounced + s.suppressed > 0 && `${s.failed} failed · ${s.bounced} bounced · ${s.suppressed} skipped (unsubscribed or bounced before).`}
         </p>
 
         {/* ---- Send ---- */}
@@ -225,16 +227,17 @@ export default function AdminNewsletterPage({ params }: { params: { id: string }
         <div className="section-title">Clicks by link</div>
         <div className="card" style={{ padding: 0, overflowX: "auto" }}>
           <table style={{ width: "100%", fontSize: "12.5px", borderCollapse: "collapse" }}>
-            <thead><tr style={{ textAlign: "left" }}><th style={{ padding: "10px 14px" }}>Link</th><th style={{ padding: "10px 8px" }}>People</th><th style={{ padding: "10px 14px" }}>Clicks</th></tr></thead>
+            <thead><tr style={{ textAlign: "left" }}><th style={{ padding: "10px 14px" }}>Link</th><th style={{ padding: "10px 8px" }}>People</th><th style={{ padding: "10px 8px" }}>Clicks</th><th style={{ padding: "10px 14px" }}>Automatic</th></tr></thead>
             <tbody>
               {d.links.map((l) => (
                 <tr key={l.index} style={{ borderTop: "1px solid rgba(31,38,35,0.08)" }}>
                   <td style={{ padding: "8px 14px", wordBreak: "break-all" }} title={l.url}>{linkLabel(l.url)}</td>
                   <td style={{ padding: "8px" }}>{l.uniqueClicks}</td>
-                  <td style={{ padding: "8px 14px" }}>{l.clicks}</td>
+                  <td style={{ padding: "8px" }}>{l.clicks}</td>
+                  <td style={{ padding: "8px 14px" }} className="text-muted">{l.automaticClicks}</td>
                 </tr>
               ))}
-              {d.links.length === 0 && <tr><td colSpan={3} style={{ padding: "10px 14px" }} className="text-muted">No links in this email.</td></tr>}
+              {d.links.length === 0 && <tr><td colSpan={4} style={{ padding: "10px 14px" }} className="text-muted">No links in this email.</td></tr>}
             </tbody>
           </table>
         </div>
@@ -263,7 +266,7 @@ export default function AdminNewsletterPage({ params }: { params: { id: string }
                     {r.error && <div className="text-error" style={{ fontSize: "11px", marginTop: "4px" }}>{r.error}</div>}
                   </td>
                   <td style={{ padding: "8px" }}>{r.firstOpenedAt ? `${fmt(r.firstOpenedAt)}${r.openCount > 1 ? ` (×${r.openCount})` : ""}` : ""}</td>
-                  <td style={{ padding: "8px 14px" }}>{r.firstClickedAt ? `${fmt(r.firstClickedAt)}${r.clickCount > 1 ? ` (×${r.clickCount})` : ""}` : ""}</td>
+                  <td style={{ padding: "8px 14px" }}>{r.firstClickedAt ? `${fmt(r.firstClickedAt)}${r.clickCount > 1 ? ` (×${r.clickCount})` : ""}` : r.automaticClicks > 0 ? <span className="text-muted">automatic only</span> : ""}</td>
                 </tr>
               ))}
               {shown.length === 0 && <tr><td colSpan={4} style={{ padding: "10px 14px" }} className="text-muted">Nobody here yet.</td></tr>}

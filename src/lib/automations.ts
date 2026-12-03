@@ -1,3 +1,4 @@
+import { countClickers } from "@/lib/click-filter";
 import type { AutomationTrigger, Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { sendEmailBatch, type EmailMessage } from "@/lib/email";
@@ -253,14 +254,15 @@ export async function runAllAutomations() {
 }
 
 export async function automationStats(automationId: string) {
-  const [sent, failed, suppressed, opened, clicked, unsubscribed] = await Promise.all([
+  const [sent, failed, suppressed, opened, clickedRows, unsubscribed] = await Promise.all([
     db.automationSend.count({ where: { automationId, status: "sent" } }),
     db.automationSend.count({ where: { automationId, status: "failed" } }),
     db.automationSend.count({ where: { automationId, status: "suppressed" } }),
     db.automationSend.count({ where: { automationId, status: "sent", firstOpenedAt: { not: null } } }),
-    db.automationSend.count({ where: { automationId, status: "sent", firstClickedAt: { not: null } } }),
+    db.automationSend.findMany({ where: { automationId, status: "sent", firstClickedAt: { not: null } }, select: { sentAt: true, clicks: { select: { linkIndex: true, createdAt: true } } } }),
     db.automationSend.count({ where: { automationId, unsubscribedAt: { not: null } } }),
   ]);
   const rate = (n: number) => (sent ? Math.round((n / sent) * 1000) / 10 : 0);
-  return { sent, failed, suppressed, opened, clicked, unsubscribed, openRate: rate(opened), clickRate: rate(clicked) };
+  const { clicked, automaticOnly } = countClickers(clickedRows);
+  return { sent, failed, suppressed, opened, clicked, automaticOnly, unsubscribed, openRate: rate(opened), clickRate: rate(clicked) };
 }

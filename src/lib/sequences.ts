@@ -1,3 +1,4 @@
+import { countClickers } from "@/lib/click-filter";
 import type { CrmStage, SequenceEnrollmentStatus } from "@prisma/client";
 import { db } from "@/lib/db";
 import { sendEmail, sendEmailBatch, type EmailMessage } from "@/lib/email";
@@ -255,11 +256,12 @@ export async function sequenceStats(sequenceId: string) {
   const perStep = await Promise.all(
     steps.map(async ({ position }) => {
       const where = { position, status: "sent" as const, enrollment: { sequenceId } };
-      const [sent, opened, clicked] = await Promise.all([
+      const [sent, opened, clickedRows] = await Promise.all([
         db.sequenceSend.count({ where }),
         db.sequenceSend.count({ where: { ...where, firstOpenedAt: { not: null } } }),
-        db.sequenceSend.count({ where: { ...where, firstClickedAt: { not: null } } }),
+        db.sequenceSend.findMany({ where: { ...where, firstClickedAt: { not: null } }, select: { sentAt: true, clicks: { select: { linkIndex: true, createdAt: true } } } }),
       ]);
+      const { clicked } = countClickers(clickedRows);
       return { position, sent, opened, clicked, openRate: sent ? Math.round((opened / sent) * 1000) / 10 : 0, clickRate: sent ? Math.round((clicked / sent) * 1000) / 10 : 0 };
     })
   );

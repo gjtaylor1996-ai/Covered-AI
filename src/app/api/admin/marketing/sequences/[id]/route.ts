@@ -3,6 +3,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { writeAuditLog } from "@/lib/permissions";
 import { requireNewsletterAdmin } from "@/lib/newsletter-admin";
+import { withRealClicks } from "@/lib/click-filter";
 import { contactIdsForList, enrolContacts, runSequence, sequenceStats, stopEnrollments } from "@/lib/sequences";
 import { stepsSchema } from "@/lib/sequence-schemas";
 import { isNewsletterSendingConfigured, remainingToday } from "@/lib/newsletter";
@@ -26,14 +27,14 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
     select: {
       id: true, status: true, stopReason: true, nextPosition: true, nextSendAt: true, enrolledAt: true, stoppedAt: true,
       contact: { select: { id: true, email: true, firstName: true, lastName: true, company: { select: { id: true, name: true } } } },
-      sends: { where: { status: "sent" }, orderBy: { position: "desc" }, take: 1, select: { position: true, sentAt: true, firstOpenedAt: true, firstClickedAt: true } },
+      sends: { where: { status: "sent" }, orderBy: { position: "desc" }, take: 1, select: { position: true, sentAt: true, firstOpenedAt: true, clicks: { select: { linkIndex: true, createdAt: true } } } },
     },
   });
   return NextResponse.json({
     sequence: { id: seq.id, name: seq.name, active: seq.active, allowUnchecked: seq.allowUnchecked, createdAt: seq.createdAt },
     steps: seq.steps.map((s, i) => ({ position: s.position, delayDays: s.delayDays, template: s.template, stats: stats.perStep.find((p) => p.position === s.position) ?? null, index: i })),
     stats,
-    enrollments,
+    enrollments: enrollments.map((e) => ({ ...e, sends: e.sends.map(withRealClicks) })),
     templates: await db.emailTemplate.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } }),
     lists: await db.crmList.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } }),
     sending: { configured: isNewsletterSendingConfigured(), remainingToday: await remainingToday() },

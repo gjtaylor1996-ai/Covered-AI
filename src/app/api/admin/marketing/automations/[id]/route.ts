@@ -3,6 +3,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { writeAuditLog } from "@/lib/permissions";
 import { requireNewsletterAdmin } from "@/lib/newsletter-admin";
+import { withRealClicks } from "@/lib/click-filter";
 import { automationStats, pendingCandidates, runAutomation, TRIGGERS } from "@/lib/automations";
 import { isNewsletterSendingConfigured, remainingToday } from "@/lib/newsletter";
 
@@ -20,7 +21,7 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
     where: { automationId: a.id },
     orderBy: { createdAt: "desc" },
     take: 200,
-    select: { id: true, email: true, status: true, error: true, sentAt: true, firstOpenedAt: true, firstClickedAt: true, clickCount: true, unsubscribedAt: true },
+    select: { id: true, email: true, status: true, error: true, sentAt: true, firstOpenedAt: true, unsubscribedAt: true, clicks: { select: { linkIndex: true, createdAt: true } } },
   });
   const templates = await db.emailTemplate.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } });
   return NextResponse.json({
@@ -31,7 +32,7 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
     trigger: TRIGGERS[a.trigger],
     stats: await automationStats(a.id),
     upcoming: { count: upcoming.length, sample: upcoming.slice(0, 10).map((c) => c.venueName ?? c.firstName ?? c.email) },
-    sends,
+    sends: sends.map(withRealClicks),
     templates,
     sending: { configured: isNewsletterSendingConfigured(), remainingToday: await remainingToday() },
   });
