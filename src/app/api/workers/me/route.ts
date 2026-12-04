@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { getSessionFromRequest } from "@/lib/auth";
 import { getWorkerProfile } from "@/lib/permissions";
 import { roleRequiresDbs, withoutRightToWorkData } from "@/lib/verification";
+import { postcodeUpdate } from "@/lib/geocode";
 import { WORKER_ROLE_LABELS, type WorkerRoleKey } from "@/lib/types";
 
 const WORKER_ROLE_KEYS = Object.keys(WORKER_ROLE_LABELS) as [
@@ -73,6 +74,15 @@ export async function PATCH(request: NextRequest) {
   }
 
   const data: Record<string, unknown> = { ...parsed.data };
+
+  if (parsed.data.postcode !== undefined) {
+    const location = await postcodeUpdate(parsed.data.postcode, worker);
+    if (!location) {
+      return NextResponse.json({ error: "unknown_postcode" }, { status: 400 });
+    }
+    delete data.postcode;
+    Object.assign(data, location);
+  }
 
   // Spec §8.6: a role change can flip whether DBS applies at all. Only
   // touch dbsStatus when it's currently the "no check needed" state or

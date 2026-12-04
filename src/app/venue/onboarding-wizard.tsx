@@ -60,7 +60,10 @@ export function OnboardingWizard({
     });
     setBusy(false);
     if (!res.ok) {
-      setError("Could not save — check the fields.");
+      const body = await res.json().catch(() => ({}));
+      setError(
+        body.error === "unknown_postcode" ? "We couldn't find that postcode. Check it and try again." : "Could not save — check the fields."
+      );
       return;
     }
     setStep(2);

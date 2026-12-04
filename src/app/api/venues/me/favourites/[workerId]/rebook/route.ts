@@ -5,7 +5,10 @@ import { getSessionFromRequest } from "@/lib/auth";
 import { canPostShifts, getVenueMembership } from "@/lib/permissions";
 import { isWorkerDoubleBooked } from "@/lib/shift-time";
 import { sendPushToWorker } from "@/lib/push";
-import { isFullyVerified } from "@/lib/verification";
+import { isFullyVerified, isRecordedUnderAge } from "@/lib/verification";
+import { computeShiftAmounts } from "@/lib/payments";
+import { getBusinessRules } from "@/config/business-rules";
+import { travelCheck } from "@/lib/travel";
 import { WORKER_ROLE_LABELS } from "@/lib/types";
 
 const schema = z.object({
@@ -49,8 +52,13 @@ export async function POST(
     return NextResponse.json({ error: "not_found" }, { status: 404 });
   }
 
-  if (!isFullyVerified(worker)) {
+  if (!isFullyVerified(worker) || isRecordedUnderAge(worker.rightToWorkDob)) {
     return NextResponse.json({ error: "worker_not_verified" }, { status: 422 });
+  }
+
+  const travel = await travelCheck({ ...membership.venue }, { ...worker });
+  if (travel.outOfRange) {
+    return NextResponse.json({ error: "outside_worker_travel_range" }, { status: 422 });
   }
 
   const { date, startTime, endTime } = parsed.data;
@@ -58,6 +66,18 @@ export async function POST(
 
   if (await isWorkerDoubleBooked(worker.id, draft)) {
     return NextResponse.json({ error: "worker_double_booked" }, { status: 409 });
+  }
+
+  const rules = getBusinessRules();
+  if (worker.shiftsCompleted < rules.minShiftsForScore) {
+    const proposed = { ...draft, hourlyRate: worker.hourlyRate };
+    const { workerAmountCents } = computeShiftAmounts(proposed);
+    if (workerAmountCents > rules.newWorkerMaxShiftValueCents) {
+      return NextResponse.json(
+        { error: "exceeds_new_worker_cap", maxShiftValueCents: rules.newWorkerMaxShiftValueCents },
+        { status: 422 }
+      );
+    }
   }
 
   const shift = await db.shift.create({
@@ -70,6 +90,7 @@ export async function POST(
       endTime,
       hourlyRate: worker.hourlyRate,
       status: "offered",
+      distanceAtMatchMi: travel.distanceMi,
       offeredAt: new Date(),
       respondBy: new Date(Date.now() + 2 * 60 * 60 * 1000),
     },

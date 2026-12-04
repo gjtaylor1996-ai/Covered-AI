@@ -3,6 +3,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { getSessionFromRequest } from "@/lib/auth";
 import { getVenueMembership } from "@/lib/permissions";
+import { postcodeUpdate } from "@/lib/geocode";
 
 /** Own venue profile — used to drive the onboarding wizard. */
 export async function GET(request: NextRequest) {
@@ -49,7 +50,13 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({ error: "invalid_request" }, { status: 400 });
   }
 
-  const venue = await db.venue.update({ where: { id: membership.venueId }, data: parsed.data });
+  const { postcode, ...fields } = parsed.data;
+  const location = postcode === undefined ? {} : await postcodeUpdate(postcode, membership.venue);
+  if (!location) {
+    return NextResponse.json({ error: "unknown_postcode" }, { status: 400 });
+  }
+
+  const venue = await db.venue.update({ where: { id: membership.venueId }, data: { ...fields, ...location } });
   return NextResponse.json({
     venue: {
       id: venue.id,

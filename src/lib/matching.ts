@@ -2,19 +2,17 @@ import type { WorkerRoleKey } from "@/lib/types";
 
 // Match score, spec §2.2:
 //   match_score = 0.5*reliability + 0.3*distance_component + 0.2*experience_component
-// distance_component needs real lat/lng, which needs a geocoding
-// integration (spec §5) that was never built — postcodes are stored as
-// free text, not geocoded. Rather than fake a distance, this treats the
-// distance term as neutral (its max value, i.e. "no penalty") for every
-// candidate, so ranking still reflects the two components that ARE
-// real (reliability, experience) rather than being silently wrong.
-// Revisit once geocoding lands.
+// Distance is the rounded straight-line figure from src/lib/geo.ts, so the
+// score can't leak anything finer than the venue already sees. When either
+// postcode can't be located the term sits halfway: no reward, no full penalty.
+// Distance affects search ranking only, never the Reliability Score (spec §2.1).
 export function computeMatchScore(params: {
   reliabilityScore: number | null;
   yearsExperience: number;
+  distanceMi: number | null;
 }): number {
   const reliabilityComponent = params.reliabilityScore ?? 50; // "rising" = unproven, not zero
-  const distanceComponent = 100; // neutral — see note above
+  const distanceComponent = params.distanceMi === null ? 50 : Math.max(0, ((30 - params.distanceMi) / 30) * 100);
   const experienceComponent = Math.min((params.yearsExperience / 12) * 100, 100);
 
   return Math.round(0.5 * reliabilityComponent + 0.3 * distanceComponent + 0.2 * experienceComponent);

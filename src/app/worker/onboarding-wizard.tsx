@@ -91,7 +91,10 @@ export function OnboardingWizard({
     });
     setBusy(false);
     if (!res.ok) {
-      setError("Could not save — check the fields.");
+      const body = await res.json().catch(() => ({}));
+      setError(
+        body.error === "unknown_postcode" ? "We couldn't find that postcode. Check it and try again." : "Could not save — check the fields."
+      );
       return;
     }
     const body = await res.json();
@@ -229,6 +232,9 @@ export function OnboardingWizard({
                 <div className="field">
                   <label>Postcode</label>
                   <input required value={postcode} onChange={(e) => setPostcode(e.target.value)} placeholder="e.g. SE1 9GY" />
+                  <p className="text-muted" style={{ fontSize: "12px", margin: "6px 0 0" }}>
+                    Used to work out how far you are from venues. They see a rough distance, never your postcode.
+                  </p>
                 </div>
                 <div style={{ display: "flex", gap: "12px" }}>
                   <div className="field" style={{ flex: 1 }}>

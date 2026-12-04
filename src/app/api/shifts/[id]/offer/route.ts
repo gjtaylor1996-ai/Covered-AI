@@ -9,6 +9,7 @@ import { computeShiftAmounts } from "@/lib/payments";
 import { getBusinessRules } from "@/config/business-rules";
 import { sendPushToWorker } from "@/lib/push";
 import { isFullyVerified, isRecordedUnderAge } from "@/lib/verification";
+import { travelCheck } from "@/lib/travel";
 import { WORKER_ROLE_LABELS } from "@/lib/types";
 
 const offerSchema = z.object({ workerId: z.string().uuid() });
@@ -59,6 +60,12 @@ export async function POST(
     return NextResponse.json({ error: "worker_not_verified" }, { status: 422 });
   }
 
+  // The worker's own travel range, enforced here as well as in search.
+  const travel = await travelCheck({ ...membership.venue }, { ...worker });
+  if (travel.outOfRange) {
+    return NextResponse.json({ error: "outside_worker_travel_range" }, { status: 422 });
+  }
+
   // Double-booking guard, spec §8.7: reject an offer that overlaps a
   // shift this worker has already accepted/confirmed elsewhere. This is
   // the application-level check only — spec also calls for a
@@ -95,6 +102,7 @@ export async function POST(
       status: "offered",
       offeredAt: new Date(),
       respondBy,
+      distanceAtMatchMi: travel.distanceMi,
     },
   });
 

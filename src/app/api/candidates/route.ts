@@ -5,13 +5,14 @@ import { getVenueMembership } from "@/lib/permissions";
 import { getBusinessRules } from "@/config/business-rules";
 import { computeMatchScore, KITCHEN_ROLES, KITCHEN_ROLE_GROUP } from "@/lib/matching";
 import { verifiedWorkerWhere } from "@/lib/verification";
+import { fillVenueLocations, fillWorkerLocations } from "@/lib/geocode";
+import { roundedMiles, toPoint } from "@/lib/geo";
 import type { WeeklyAvailability, WorkerRoleKey } from "@/lib/types";
 
 // Spec §4: role, maxDistance, minExperience, minReliability, sort.
-// maxDistance is a no-op until geocoding is built — it's not tied to
-// any specific phase in §8.1's table, and every worker is lat/lng-less
-// until it lands. minReliability/reliability-sort/match-sort are real
-// now that the trust layer (Phase 2) is in. `role` also accepts the
+// Distance is worked out here from postcode locations. Venues get a rounded
+// figure only, never a worker's postcode or coordinates. Workers who won't
+// travel as far as this venue are left out. `role` also accepts the
 // prototype's "__kitchen__" group (covered.html's quick actions) and
 // `availability=weekend` matches its "Weekend cover" quick action.
 export async function GET(request: NextRequest) {
@@ -31,7 +32,8 @@ export async function GET(request: NextRequest) {
   const role = searchParams.get("role");
   const minExperience = searchParams.get("minExperience");
   const minReliability = searchParams.get("minReliability");
-  const sort = searchParams.get("sort"); // "match" | "reliability" | "experience" (default)
+  const maxDistance = Number.parseFloat(searchParams.get("maxDistance") ?? "");
+  const sort = searchParams.get("sort"); // "match" (default) | "distance" | "reliability" | "experience"
   const availability = searchParams.get("availability"); // "weekend"
 
   const roleFilter =
@@ -74,7 +76,10 @@ export async function GET(request: NextRequest) {
       primaryRole: true,
       yearsExperience: true,
       hourlyRate: true,
+      // Used to work out distance, then removed before anything is returned.
       postcode: true,
+      lat: true,
+      lng: true,
       maxTravelDistanceMi: true,
       availability: true,
       // Score/tier only, never the raw shift log — data minimisation,
@@ -90,7 +95,7 @@ export async function GET(request: NextRequest) {
     },
   });
 
-  const filtered =
+  const available =
     availability === "weekend"
       ? workers.filter((w) => {
           const a = w.availability as unknown as WeeklyAvailability;
@@ -98,10 +103,35 @@ export async function GET(request: NextRequest) {
         })
       : workers;
 
+  const venue = { ...membership.venue };
+  await Promise.all([fillVenueLocations([venue]), fillWorkerLocations(available)]);
+  const venuePoint = toPoint(venue);
+
+  const filtered = available
+    .map((w) => {
+      const workerPoint = toPoint(w);
+      return { ...w, distanceMi: venuePoint && workerPoint ? roundedMiles(venuePoint, workerPoint) : null };
+    })
+    // The worker's own travel range. An unknown distance doesn't exclude.
+    .filter((w) => w.distanceMi === null || w.distanceMi <= w.maxTravelDistanceMi)
+    // The venue's distance filter. It needs a known distance to match, and is
+    // only offered once the venue itself has a location.
+    .filter((w) => !venuePoint || !(maxDistance > 0) || (w.distanceMi !== null && w.distanceMi <= maxDistance));
+
   const { minShiftsForScore, newWorkerMaxShiftValueCents } = getBusinessRules();
   const withMatchScore = filtered
     .map((w) => {
-      const { availability: _availability, favouritedBy, cv, references, ...rest } = w;
+      const {
+        availability: _availability,
+        postcode: _postcode,
+        lat: _lat,
+        lng: _lng,
+        maxTravelDistanceMi: _maxTravel,
+        favouritedBy,
+        cv,
+        references,
+        ...rest
+      } = w;
       return {
         ...rest,
         isFavourite: favouritedBy.length > 0,
@@ -118,8 +148,13 @@ export async function GET(request: NextRequest) {
     .sort((a, b) => {
       if (sort === "reliability") return (b.reliabilityScore ?? -1) - (a.reliabilityScore ?? -1);
       if (sort === "experience") return 0; // already ordered by the DB query
+      if (sort === "distance") return (a.distanceMi ?? Infinity) - (b.distanceMi ?? Infinity) || b.matchScore - a.matchScore;
       return b.matchScore - a.matchScore; // default: best match first
     });
 
-  return NextResponse.json({ candidates: withMatchScore, newWorkerMaxShiftValueCents });
+  return NextResponse.json({
+    candidates: withMatchScore,
+    newWorkerMaxShiftValueCents,
+    venueLocated: venuePoint !== null,
+  });
 }

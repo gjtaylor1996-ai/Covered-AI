@@ -86,7 +86,10 @@ export function VerificationPanel() {
     });
     setBusy(false);
     if (!res.ok) {
-      setError("Could not save profile.");
+      const body = await res.json().catch(() => ({}));
+      setError(
+        body.error === "unknown_postcode" ? "We couldn't find that postcode. Check it and try again." : "Could not save profile."
+      );
       return;
     }
     setNotice("Profile saved.");
@@ -250,6 +253,9 @@ export function VerificationPanel() {
           <div className="field">
             <label>Postcode</label>
             <input value={postcode} onChange={(e) => setPostcode(e.target.value)} />
+            <p className="text-muted" style={{ fontSize: "12px", margin: "6px 0 0" }}>
+              Used to work out how far you are from venues. They see a rough distance, never your postcode.
+            </p>
           </div>
           <div className="field">
             <label>Years experience</label>

@@ -26,7 +26,6 @@ export async function GET(
       primaryRole: true,
       yearsExperience: true,
       hourlyRate: true,
-      postcode: true,
       cv: { select: { id: true } },
       references: { where: { status: "approved" }, select: { id: true }, take: 1 },
     },

@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import { WORKER_ROLE_LABELS, type WorkerRoleKey } from "@/lib/types";
 import { formatTime12h } from "@/components/TimeInput";
 import { AppHeader } from "@/components/AppHeader";
+import { formatMiles } from "@/lib/geo";
 
 interface PaymentInfo {
   status: string;
@@ -67,7 +68,32 @@ interface Candidate {
   isNewWorker: boolean;
   hasCv: boolean;
   isReferenced: boolean;
+  distanceMi: number | null;
 }
+
+// Search filters, spec §4. An empty value means "no filter".
+const FILTERS: { key: string; label: string; options: [string, string][] }[] = [
+  {
+    key: "maxDistance",
+    label: "Distance",
+    options: [["", "Any"], ["2", "Within 2 mi"], ["5", "Within 5 mi"], ["10", "Within 10 mi"], ["15", "Within 15 mi"], ["20", "Within 20 mi"]],
+  },
+  {
+    key: "minExperience",
+    label: "Experience",
+    options: [["", "Any"], ["1", "1+ years"], ["2", "2+ years"], ["5", "5+ years"]],
+  },
+  {
+    key: "minReliability",
+    label: "Reliability",
+    options: [["", "Any"], ["80", "80+"], ["85", "85+"], ["93", "93+"]],
+  },
+  {
+    key: "sort",
+    label: "Sort by",
+    options: [["", "Best match"], ["distance", "Nearest"], ["reliability", "Reliability"], ["experience", "Experience"]],
+  },
+];
 
 // Quick actions from the prototype (covered.html, applyQuickAction) —
 // preset search filters, not a separate feature.
@@ -102,6 +128,11 @@ export default function VenueShiftDetailPage() {
   const [disputeReason, setDisputeReason] = useState("");
   const [disputeNote, setDisputeNote] = useState("");
   const [quickAction, setQuickAction] = useState<string | null>(null);
+  const [filters, setFilters] = useState<Record<string, string>>({});
+  const [venueLocated, setVenueLocated] = useState(true);
+  const [venuePostcode, setVenuePostcode] = useState("");
+  const [postcodeError, setPostcodeError] = useState<string | null>(null);
+  const [searchVersion, setSearchVersion] = useState(0);
 
   async function loadShift() {
     const res = await fetch(`/api/shifts/${params.id}`);
@@ -125,11 +156,43 @@ export default function VenueShiftDetailPage() {
     // this shift's specific role — matches the prototype, where quick
     // actions replace the role filter rather than combine with it.
     if (action?.params.role) params.set("role", action.params.role);
+    // A filter the venue has picked wins over the quick action's preset.
+    for (const [key, value] of Object.entries(filters)) {
+      if (value) params.set(key, value);
+    }
+    let stale = false;
     fetch(`/api/candidates?${params}`)
       .then((res) => res.json())
-      .then((body) => setCandidates(body.candidates))
+      .then((body) => {
+        if (stale) return;
+        setCandidates(body.candidates);
+        setVenueLocated(body.venueLocated);
+      })
       .catch(() => setError("Could not load candidates."));
-  }, [shift?.status, shift?.role, quickAction]);
+    return () => {
+      stale = true;
+    };
+  }, [shift?.status, shift?.role, quickAction, filters, searchVersion]);
+
+  async function saveVenuePostcode(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setPostcodeError(null);
+    const res = await fetch("/api/venues/me", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ postcode: venuePostcode }),
+    });
+    setBusy(false);
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}));
+      setPostcodeError(
+        body.error === "unknown_postcode" ? "We couldn't find that postcode. Check it and try again." : "Could not save the postcode."
+      );
+      return;
+    }
+    setSearchVersion((v) => v + 1);
+  }
 
   async function toggleFavourite(workerId: string) {
     await fetch(`/api/venues/me/favourites/${workerId}`, { method: "POST" });
@@ -154,7 +217,9 @@ export default function VenueShiftDetailPage() {
           ? "That worker already has an overlapping shift."
           : body.error === "exceeds_new_worker_cap"
             ? `This shift pays more than the £${(body.maxShiftValueCents / 100).toFixed(2)} cap for a worker with no track record yet.`
-            : "Could not send the offer."
+            : body.error === "outside_worker_travel_range"
+              ? "Your venue is further than that worker is willing to travel."
+              : "Could not send the offer."
       );
       return;
     }
@@ -306,10 +371,49 @@ export default function VenueShiftDetailPage() {
                 </button>
               ))}
             </div>
+            <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", marginBottom: "6px" }}>
+              {FILTERS.map((f) => (
+                <div key={f.key} className="field" style={{ flex: "1 1 130px", minWidth: 0 }}>
+                  <label htmlFor={`filter-${f.key}`}>{f.label}</label>
+                  <select
+                    id={`filter-${f.key}`}
+                    value={filters[f.key] ?? ""}
+                    disabled={!venueLocated && f.key === "maxDistance"}
+                    onChange={(e) => setFilters((current) => ({ ...current, [f.key]: e.target.value }))}
+                  >
+                    {f.options.map(([value, label]) => (
+                      <option key={value} value={value}>{label}</option>
+                    ))}
+                  </select>
+                </div>
+              ))}
+            </div>
+            {venueLocated ? (
+              <p className="text-muted" style={{ fontSize: "12px", margin: "0 0 14px" }}>
+                Distances are straight-line from your postcode. Workers who won&apos;t travel this far aren&apos;t shown.
+              </p>
+            ) : (
+              <form onSubmit={saveVenuePostcode} className="card">
+                <div className="field">
+                  <label htmlFor="venue-postcode">Add your venue&apos;s postcode to filter by distance</label>
+                  <input
+                    id="venue-postcode"
+                    required
+                    value={venuePostcode}
+                    onChange={(e) => setVenuePostcode(e.target.value)}
+                    placeholder="e.g. SE1 9GY"
+                  />
+                </div>
+                {postcodeError && <p className="mono text-error" style={{ fontSize: "12.5px" }}>{postcodeError}</p>}
+                <button type="submit" className="btn primary" disabled={busy}>Save postcode</button>
+              </form>
+            )}
             {candidates === null ? (
               <p className="text-muted">Loading candidates…</p>
             ) : candidates.length === 0 ? (
-              <p className="text-muted">No candidates found.</p>
+              <p className="text-muted">
+                No candidates found.{Object.values(filters).some(Boolean) || quickAction ? " Try widening your filters." : ""}
+              </p>
             ) : (
               candidates.map((c) => (
                 <div key={c.id} className="card candidate-card">
@@ -330,6 +434,7 @@ export default function VenueShiftDetailPage() {
                         <div className="text-muted" style={{ fontSize: "12px" }}>
                           {WORKER_ROLE_LABELS[c.primaryRole]} · {c.yearsExperience}y exp ·{" "}
                           {c.shiftsCompleted} shift{c.shiftsCompleted === 1 ? "" : "s"} completed
+                          {venueLocated && ` · ${c.distanceMi === null ? "Distance unknown" : formatMiles(c.distanceMi)}`}
                         </div>
                       </div>
                     </div>

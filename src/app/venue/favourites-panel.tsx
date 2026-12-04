@@ -56,7 +56,11 @@ export function FavouritesPanel({ onBooked }: { onBooked?: () => void }) {
       setError(
         body.error === "worker_double_booked"
           ? "They already have a shift tomorrow — pick a shift manually instead."
-          : "Could not rebook."
+          : body.error === "outside_worker_travel_range"
+            ? "Your venue is further than they're willing to travel."
+            : body.error === "exceeds_new_worker_cap"
+              ? `That shift would pay more than the £${(body.maxShiftValueCents / 100).toFixed(2)} cap for a worker with no track record yet.`
+              : "Could not rebook."
       );
       return;
     }
