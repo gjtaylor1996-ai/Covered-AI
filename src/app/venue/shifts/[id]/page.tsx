@@ -15,6 +15,7 @@ interface PaymentInfo {
   failureReason: string | null;
   venueChargeFailed: boolean;
   venueChargeFailureReason: string | null;
+  stripePaymentIntentId: string | null;
 }
 
 const PAYMENT_BADGE: Record<string, string> = {
@@ -566,8 +567,10 @@ export default function VenueShiftDetailPage() {
               )}
               <p style={{ fontSize: "13.5px", marginTop: "10px" }}>
                 Your card charge:{" "}
-                <span className={`badge ${shift.payment.venueChargeFailed ? "rejected" : "confirmed"}`}>
-                  {shift.payment.venueChargeFailed ? "failed" : "succeeded"}
+                <span
+                  className={`badge ${shift.payment.venueChargeFailed ? "rejected" : shift.payment.stripePaymentIntentId ? "confirmed" : "pending"}`}
+                >
+                  {shift.payment.venueChargeFailed ? "failed" : shift.payment.stripePaymentIntentId ? "succeeded" : "not charged yet"}
                 </span>
               </p>
               {shift.payment.venueChargeFailed && (
