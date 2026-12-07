@@ -47,7 +47,7 @@ export function newBlock(type: Block["type"]): Block {
     case "offer": return { type, eyebrow: "The London pilot", title: "Be one of our first venues", text: "What you get:", items: ["First benefit", "Second benefit"] };
     case "note": return { type, text: "A short note that stands out." };
     case "divider": return { type };
-    case "signoff": return { type, closing: "Thanks,", name: "George Taylor", role: "Co-founder, Covered" };
+    case "signoff": return { type, closing: "Thanks,", name: "George Taylor", role: "Founder, Covered" };
   }
 }
 
@@ -55,7 +55,7 @@ export const STARTER_BLOCKS: Block[] = [
   { type: "greeting" },
   { type: "text", text: "Write your message here." },
   { type: "button", label: "Open Covered", url: "https://covered-hospitality.vercel.app/login", style: "amber" },
-  { type: "signoff", closing: "Thanks,", name: "George Taylor", role: "Co-founder, Covered" },
+  { type: "signoff", closing: "Thanks,", name: "George Taylor", role: "Founder, Covered" },
 ];
 
 const C = { ink: "#1f2623", inkSoft: "#3a423e", muted: "#6b7a79", paper: "#e7e1ce", card: "#fbf9f2", amber: "#e19a33", amberDeep: "#9a5f12", box: "#2b3430", grey: "#b9c2bf" };

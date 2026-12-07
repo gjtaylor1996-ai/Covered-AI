@@ -7,7 +7,7 @@ import type { Block } from "@/lib/email-builder";
 // commission rates or founding-venue perks: those terms aren't approved.
 
 const SITE = "https://covered-hospitality.vercel.app";
-const signoff: Block = { type: "signoff", closing: "Thanks,", name: "George Taylor", role: "Co-founder, Covered" };
+const signoff: Block = { type: "signoff", closing: "Thanks,", name: "George Taylor", role: "Founder, Covered" };
 
 export const STARTER_SEQUENCE = {
   name: "London venue outreach",
@@ -24,7 +24,7 @@ export const STARTER_SEQUENCE = {
           type: "text",
           text:
             "A no-show on a busy night can cost you the whole service, and a CV or star rating tells you nothing about who actually turns up.\n\n" +
-            "I'm George, co-founder of Covered. We're opening a small London pilot of a staffing platform that ranks verified hospitality staff by how reliably they turn up. The ranking comes from real shift history, not a self-written profile, and every worker's ID and right to work is checked before they appear in your search.\n\n" +
+            "I'm George, founder of Covered. We're opening a small London pilot of a staffing platform that ranks verified hospitality staff by how reliably they turn up. The ranking comes from real shift history, not a self-written profile, and every worker's ID and right to work is checked before they appear in your search.\n\n" +
             "It's free for workers, and venues only pay for the shifts they book. We're looking for a handful of venues to try it first, and your feedback would shape what we build next.\n\n" +
             `Would you be open to a 15-minute call this week, or I can send a short walkthrough if you prefer? You can also see it at [covered-hospitality.vercel.app](${SITE}).`,
         },
@@ -63,7 +63,7 @@ export const STARTER_SEQUENCE = {
             "If covering last-minute gaps with people you can trust is something {{venue_name}} struggles with, I'd love to show you Covered. If the timing isn't right, no problem at all: reply \"not now\" and I won't contact you again. If it's later in the year, tell me when and I'll get back in touch then.\n\n" +
             "Either way, thanks for reading.",
         },
-        { type: "signoff", closing: "", name: "George Taylor", role: "Co-founder, Covered" },
+        { type: "signoff", closing: "", name: "George Taylor", role: "Founder, Covered" },
       ] as Block[],
     },
   ],
