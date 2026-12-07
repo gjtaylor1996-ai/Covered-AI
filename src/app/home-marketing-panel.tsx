@@ -109,6 +109,9 @@ export function HomeMarketingPanel() {
           >
             Log in
           </Link>
+          <p style={{ textAlign: "center", margin: "16px 0 0", fontSize: "13px" }}>
+            <Link href={audience === "venue" ? "/faq?for=venue" : "/faq"}>Questions? Read the FAQs</Link>
+          </p>
         </div>
       </div>
     </div>
