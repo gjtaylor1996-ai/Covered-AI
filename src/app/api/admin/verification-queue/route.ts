@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { getSessionFromRequest } from "@/lib/auth";
 import { getAdminUser } from "@/lib/permissions";
 import { decryptNullable } from "@/lib/field-encryption";
+import { ageAllowsWork, workerAgeGroup } from "@/lib/young-workers";
 
 /** Items needing manual review — spec §8.2. */
 export async function GET(request: NextRequest) {
@@ -47,6 +48,8 @@ export async function GET(request: NextRequest) {
   return NextResponse.json({
     workers: workers.map((w) => ({
       ...w,
+      ageGroup: workerAgeGroup(w.rightToWorkDob),
+      ageAllowed: ageAllowsWork(w.rightToWorkDob),
       rightToWorkShareCode: decryptNullable(w.rightToWorkShareCode),
       rightToWorkDob: decryptNullable(w.rightToWorkDob),
       rightToWorkNationality: decryptNullable(w.rightToWorkNationality),

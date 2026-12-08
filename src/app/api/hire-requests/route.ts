@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { getSessionFromRequest } from "@/lib/auth";
 import { getVenueMembership, getWorkerProfile } from "@/lib/permissions";
 import { calculateHireFee } from "@/config/business-rules";
+import { isUnder18 } from "@/lib/young-workers";
 
 const schema = z.object({
   workerId: z.string().uuid(),
@@ -44,6 +45,11 @@ export async function POST(request: NextRequest) {
   const worker = await db.workerProfile.findUnique({ where: { id: workerId } });
   if (!worker) {
     return NextResponse.json({ error: "not_found" }, { status: 404 });
+  }
+
+  // Permanent hire of 16 and 17 year olds isn't offered yet.
+  if (isUnder18(worker.rightToWorkDob)) {
+    return NextResponse.json({ error: "under18_hire_unavailable" }, { status: 422 });
   }
 
   const existing = await db.hireRequest.findFirst({

@@ -5,7 +5,8 @@ import { getSessionFromRequest } from "@/lib/auth";
 import { canPostShifts, getVenueMembership } from "@/lib/permissions";
 import { isWorkerDoubleBooked } from "@/lib/shift-time";
 import { sendPushToWorker } from "@/lib/push";
-import { isFullyVerified, isRecordedUnderAge } from "@/lib/verification";
+import { isFullyVerified } from "@/lib/verification";
+import { ageAllowsWork, checkAssignment } from "@/lib/young-workers";
 import { computeShiftAmounts } from "@/lib/payments";
 import { getBusinessRules } from "@/config/business-rules";
 import { travelCheck } from "@/lib/travel";
@@ -15,6 +16,8 @@ const schema = z.object({
   date: z.string(), // "YYYY-MM-DD"
   startTime: z.string().default("18:00"),
   endTime: z.string().default("23:00"),
+  // Required when the worker will be 16 or 17 on the day of the shift.
+  under18Confirmed: z.boolean().optional(),
 });
 
 /**
@@ -52,7 +55,7 @@ export async function POST(
     return NextResponse.json({ error: "not_found" }, { status: 404 });
   }
 
-  if (!isFullyVerified(worker) || isRecordedUnderAge(worker.rightToWorkDob)) {
+  if (!isFullyVerified(worker) || !ageAllowsWork(worker.rightToWorkDob)) {
     return NextResponse.json({ error: "worker_not_verified" }, { status: 422 });
   }
 
@@ -66,6 +69,14 @@ export async function POST(
 
   if (await isWorkerDoubleBooked(worker.id, draft)) {
     return NextResponse.json({ error: "worker_double_booked" }, { status: 409 });
+  }
+
+  const age = await checkAssignment(worker, worker.primaryRole, draft, "offer");
+  if (!age.ok) {
+    return NextResponse.json({ error: age.error, message: age.message }, { status: 422 });
+  }
+  if (age.young && parsed.data.under18Confirmed !== true) {
+    return NextResponse.json({ error: "under18_confirmation_required" }, { status: 422 });
   }
 
   const rules = getBusinessRules();
@@ -91,6 +102,8 @@ export async function POST(
       hourlyRate: worker.hourlyRate,
       status: "offered",
       distanceAtMatchMi: travel.distanceMi,
+      under18ConfirmedAt: age.young ? new Date() : null,
+      under18ConfirmedById: age.young ? session.userId : null,
       offeredAt: new Date(),
       respondBy: new Date(Date.now() + 2 * 60 * 60 * 1000),
     },

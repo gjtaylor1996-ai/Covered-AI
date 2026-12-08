@@ -5,7 +5,8 @@ import { getWorkerProfile } from "@/lib/permissions";
 import { isWithinResubmissionCooldown, withoutRightToWorkData } from "@/lib/verification";
 import { createInquiry, generateOneTimeLink } from "@/lib/persona";
 import { getAppUrl } from "@/lib/stripe";
-import { ageFromDob, isUnderAge } from "@/lib/age";
+import { ageFromDob } from "@/lib/age";
+import { submittedDobError } from "@/lib/young-workers";
 
 /**
  * Starts (or resumes) Persona ID verification. Returns a one-time
@@ -37,8 +38,9 @@ export async function POST(request: NextRequest) {
   if (typeof dateOfBirth !== "string" || ageFromDob(dateOfBirth) === null) {
     return NextResponse.json({ error: "invalid_request" }, { status: 400 });
   }
-  if (isUnderAge(dateOfBirth)) {
-    return NextResponse.json({ error: "under_age" }, { status: 422 });
+  const tooYoung = submittedDobError(dateOfBirth);
+  if (tooYoung) {
+    return NextResponse.json(tooYoung, { status: 422 });
   }
   const nameParts = worker.name.split(" ").filter(Boolean);
   const firstName = nameParts[0] ?? worker.name;

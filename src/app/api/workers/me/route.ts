@@ -5,6 +5,7 @@ import { getSessionFromRequest } from "@/lib/auth";
 import { getWorkerProfile } from "@/lib/permissions";
 import { roleRequiresDbs, withoutRightToWorkData } from "@/lib/verification";
 import { postcodeUpdate } from "@/lib/geocode";
+import { isUnder18 } from "@/lib/young-workers";
 import { WORKER_ROLE_LABELS, type WorkerRoleKey } from "@/lib/types";
 
 const WORKER_ROLE_KEYS = Object.keys(WORKER_ROLE_LABELS) as [
@@ -27,7 +28,7 @@ export async function GET(request: NextRequest) {
     select: { fileName: true },
   });
   return NextResponse.json({
-    worker: { ...withoutRightToWorkData(worker), cvFileName: cv?.fileName ?? null },
+    worker: { ...withoutRightToWorkData(worker), cvFileName: cv?.fileName ?? null, under18: isUnder18(worker.rightToWorkDob) },
   });
 }
 

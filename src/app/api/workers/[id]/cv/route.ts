@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getSessionFromRequest } from "@/lib/auth";
 import { getVenueMembership, getWorkerProfile } from "@/lib/permissions";
+import { isUnder18 } from "@/lib/young-workers";
 
 /**
  * Downloads a worker's CV. Unlike the shift log or raw feedback, a CV is
@@ -27,6 +28,11 @@ export async function GET(
     const membership = await getVenueMembership(session.userId);
     if (!membership) {
       return NextResponse.json({ error: "forbidden" }, { status: 403 });
+    }
+    // CVs of 16 and 17 year olds aren't shared with venues.
+    const subject = await db.workerProfile.findUnique({ where: { id: params.id }, select: { rightToWorkDob: true } });
+    if (subject && isUnder18(subject.rightToWorkDob)) {
+      return NextResponse.json({ error: "not_found" }, { status: 404 });
     }
   } else {
     return NextResponse.json({ error: "forbidden" }, { status: 403 });

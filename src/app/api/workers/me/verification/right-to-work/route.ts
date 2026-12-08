@@ -6,6 +6,7 @@ import { getWorkerProfile } from "@/lib/permissions";
 import { isWithinResubmissionCooldown, withoutRightToWorkData } from "@/lib/verification";
 import { encryptField } from "@/lib/field-encryption";
 import { ageFromDob, isUnderAge } from "@/lib/age";
+import { submittedDobError } from "@/lib/young-workers";
 
 const shareCodeSchema = z.object({
   method: z.literal("share_code"),
@@ -66,8 +67,9 @@ export async function POST(request: NextRequest) {
   if (ageFromDob(dob) === null) {
     return NextResponse.json({ error: "invalid_request" }, { status: 400 });
   }
-  if (isUnderAge(dob)) {
-    return NextResponse.json({ error: "under_age" }, { status: 422 });
+  const tooYoung = submittedDobError(dob);
+  if (tooYoung) {
+    return NextResponse.json(tooYoung, { status: 422 });
   }
   const encryptedDob = encryptField(dob);
 
@@ -75,6 +77,8 @@ export async function POST(request: NextRequest) {
     rightToWorkStatus: "pending" as const,
     rightToWorkSubmittedAt: new Date(),
     rightToWorkDob: encryptedDob,
+    // No Reliability Score is kept for anyone under 18.
+    ...(isUnderAge(dob) ? { reliabilityScore: null, reliabilityTier: "rising" as const } : {}),
   };
 
   const data =

@@ -15,7 +15,7 @@ export async function expireIfPastDeadline(shift: Shift): Promise<Shift> {
   ) {
     return db.shift.update({
       where: { id: shift.id },
-      data: { status: "open", workerId: null, offeredAt: null, respondBy: null },
+      data: { status: "open", workerId: null, offeredAt: null, respondBy: null, under18ConfirmedAt: null, under18ConfirmedById: null },
     });
   }
   return shift;

@@ -5,6 +5,7 @@ import { getVenueMembership } from "@/lib/permissions";
 import { getBusinessRules } from "@/config/business-rules";
 import { computeMatchScore, KITCHEN_ROLES, KITCHEN_ROLE_GROUP } from "@/lib/matching";
 import { verifiedWorkerWhere } from "@/lib/verification";
+import { ageAllowsWork, checkAssignment, isUnder18 } from "@/lib/young-workers";
 import { fillVenueLocations, fillWorkerLocations } from "@/lib/geocode";
 import { roundedMiles, toPoint } from "@/lib/geo";
 import type { WeeklyAvailability, WorkerRoleKey } from "@/lib/types";
@@ -14,7 +15,8 @@ import type { WeeklyAvailability, WorkerRoleKey } from "@/lib/types";
 // figure only, never a worker's postcode or coordinates. Workers who won't
 // travel as far as this venue are left out. `role` also accepts the
 // prototype's "__kitchen__" group (covered.html's quick actions) and
-// `availability=weekend` matches its "Weekend cover" quick action.
+// `availability=weekend` matches its "Weekend cover" quick action. `shiftId`
+// leaves out 16 and 17 year olds who couldn't be booked for that shift.
 export async function GET(request: NextRequest) {
   const session = await getSessionFromRequest(request);
   if (!session) {
@@ -35,6 +37,7 @@ export async function GET(request: NextRequest) {
   const maxDistance = Number.parseFloat(searchParams.get("maxDistance") ?? "");
   const sort = searchParams.get("sort"); // "match" (default) | "distance" | "reliability" | "experience"
   const availability = searchParams.get("availability"); // "weekend"
+  const shiftId = searchParams.get("shiftId");
 
   const roleFilter =
     role === KITCHEN_ROLE_GROUP
@@ -87,6 +90,8 @@ export async function GET(request: NextRequest) {
       reliabilityScore: true,
       reliabilityTier: true,
       shiftsCompleted: true,
+      // Used only for the age checks below, then removed.
+      rightToWorkDob: true,
       favouritedBy: { where: { venueId: membership.venueId }, select: { id: true } },
       cv: { select: { id: true } },
       // Badge only: venues learn THAT a past manager vouched for this
@@ -95,13 +100,29 @@ export async function GET(request: NextRequest) {
     },
   });
 
-  const available =
+  const weekendMatches =
     availability === "weekend"
       ? workers.filter((w) => {
           const a = w.availability as unknown as WeeklyAvailability;
           return a.saturday?.enabled || a.sunday?.enabled;
         })
       : workers;
+
+  // Age: leave out anyone too young, and any 16 or 17 year old who can't take
+  // this shift (or, with no shift given, whose own role isn't open to them).
+  const shift = shiftId
+    ? await db.shift.findFirst({ where: { id: shiftId, venueId: membership.venueId } })
+    : null;
+  const { youngWorkers } = getBusinessRules();
+  const ageChecked = await Promise.all(
+    weekendMatches.map(async (w) => {
+      if (!ageAllowsWork(w.rightToWorkDob)) return null;
+      if (!isUnder18(w.rightToWorkDob)) return w;
+      if (!shift) return youngWorkers.allowedRoles.includes(w.primaryRole) ? w : null;
+      return (await checkAssignment(w, shift.role, shift, "offer", shift.id)).ok ? w : null;
+    })
+  );
+  const available = ageChecked.filter((w): w is NonNullable<typeof w> => w !== null);
 
   const venue = { ...membership.venue };
   await Promise.all([fillVenueLocations([venue]), fillWorkerLocations(available)]);
@@ -130,14 +151,19 @@ export async function GET(request: NextRequest) {
         favouritedBy,
         cv,
         references,
+        rightToWorkDob,
         ...rest
       } = w;
+      // Venues learn only that someone is 16 or 17. No score and no CV for them.
+      const under18 = isUnder18(rightToWorkDob);
       return {
         ...rest,
+        ...(under18 ? { reliabilityScore: null, reliabilityTier: "rising" as const } : {}),
+        under18,
         isFavourite: favouritedBy.length > 0,
-        hasCv: cv !== null,
+        hasCv: !under18 && cv !== null,
         isReferenced: references.length > 0,
-        matchScore: computeMatchScore(w),
+        matchScore: computeMatchScore(under18 ? { ...w, reliabilityScore: null } : w),
         // Cold-start flag, not spec: this worker can't be offered a
         // shift worth more than newWorkerMaxShiftValueCents (enforced
         // server-side in the offer endpoint) — surfaced here so venues

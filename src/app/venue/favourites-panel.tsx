@@ -15,6 +15,7 @@ interface Favourite {
   hourlyRate: number;
   reliabilityScore: number | null;
   reliabilityTier: string;
+  under18: boolean;
 }
 
 export function FavouritesPanel({ onBooked }: { onBooked?: () => void }) {
@@ -113,11 +114,16 @@ export function FavouritesPanel({ onBooked }: { onBooked?: () => void }) {
               <strong>{f.name}</strong>
               <div className="text-muted" style={{ fontSize: "12px" }}>
                 {WORKER_ROLE_LABELS[f.primaryRole]} · £{f.hourlyRate}/hr ·{" "}
-                {f.reliabilityScore ?? "—"} ({f.reliabilityTier})
+                {f.under18 ? "Aged 16–17" : `${f.reliabilityScore ?? "—"} (${f.reliabilityTier})`}
               </div>
             </div>
           </div>
-          <div style={{ marginTop: "8px", display: "flex", gap: "8px" }}>
+          {f.under18 && (
+            <p className="text-muted" style={{ fontSize: "12px", margin: "8px 0 0" }}>
+              To book them, offer a shift from its own page, where the under-18 checks apply.
+            </p>
+          )}
+          <div style={{ marginTop: "8px", display: f.under18 ? "none" : "flex", gap: "8px" }}>
             <button className="btn primary" disabled={busyId === f.id} onClick={() => rebook(f.id)}>
               Rebook for tomorrow
             </button>

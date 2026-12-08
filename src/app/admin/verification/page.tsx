@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import { WORKER_ROLE_LABELS, type WorkerRoleKey } from "@/lib/types";
 import { AppHeader } from "@/components/AppHeader";
-import { isUnderAge } from "@/lib/age";
 
 type VerificationField = "rightToWorkStatus" | "idVerificationStatus" | "dbsStatus";
 
@@ -15,6 +14,8 @@ interface QueueWorker {
   rightToWorkMethod: string | null;
   rightToWorkShareCode: string | null;
   rightToWorkDob: string | null;
+  ageGroup: "adult" | "young" | "too_young" | "unknown";
+  ageAllowed: boolean;
   rightToWorkNationality: string | null;
   rightToWorkPassportNumber: string | null;
   rightToWorkSubmittedAt: string | null;
@@ -74,7 +75,13 @@ export default function AdminVerificationPage() {
     setBusyKey(null);
     if (!res.ok) {
       const body = await res.json().catch(() => ({}));
-      setError(body.error === "under_age" ? "This worker's date of birth shows they are under 18, so they can't be approved." : "Could not record that decision.");
+      setError(
+        body.error === "under_age"
+          ? "This worker's date of birth shows they're too young, so they can't be approved."
+          : body.error === "date_of_birth_required"
+            ? "There's no date of birth on record yet, so right to work can't be approved."
+            : "Could not record that decision."
+      );
       return;
     }
     setReasons((r) => {
@@ -122,9 +129,11 @@ export default function AdminVerificationPage() {
                 </div>
               </div>
 
-              {w.rightToWorkDob && isUnderAge(w.rightToWorkDob.slice(0, 10)) && (
+              {(w.ageGroup === "young" || w.ageGroup === "too_young") && (
                 <p className="mono text-error" style={{ fontSize: "12.5px", margin: "8px 0 0" }}>
-                  Under 18 on the date of birth given: do not approve.
+                  {!w.ageAllowed
+                    ? "Too young on the date of birth given: do not approve."
+                    : "Aged 16 or 17. Check the date of birth against the document itself before approving."}
                 </p>
               )}
 

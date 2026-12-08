@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { getSessionFromRequest } from "@/lib/auth";
 import { getWorkerProfile } from "@/lib/permissions";
 import { expireIfPastDeadline } from "@/lib/shift-expiry";
+import { checkAssignment } from "@/lib/young-workers";
 
 const respondSchema = z.object({ accept: z.boolean() });
 
@@ -38,6 +39,18 @@ export async function POST(
     );
   }
 
+  // Age limits are checked again at acceptance: other shifts may have been
+  // accepted since the offer, or the setting may have been switched off.
+  if (parsed.data.accept) {
+    const age = await checkAssignment(worker, shift.role, shift, "accept", shift.id);
+    if (!age.ok) {
+      return NextResponse.json({ error: age.error, message: age.message }, { status: 422 });
+    }
+    if (age.young && !shift.under18ConfirmedAt) {
+      return NextResponse.json({ error: "under18_confirmation_required" }, { status: 422 });
+    }
+  }
+
   // "accepted" and "confirmed" are separate states in the spec's state
   // machine (§3.1), but nothing in Phase 1-3 yet distinguishes them —
   // that gap is for Phase 3 payment authorization to fill. Collapsing
@@ -55,7 +68,7 @@ export async function POST(
     where: { id: shift.id },
     data: parsed.data.accept
       ? { status: "confirmed" }
-      : { status: "open", workerId: null, offeredAt: null, respondBy: null },
+      : { status: "open", workerId: null, offeredAt: null, respondBy: null, under18ConfirmedAt: null, under18ConfirmedById: null },
   });
 
   return NextResponse.json({ shift: updated });

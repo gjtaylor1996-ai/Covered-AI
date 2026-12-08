@@ -1,6 +1,8 @@
 import { db } from "@/lib/db";
 import { getBusinessRules } from "@/config/business-rules";
 import { getDisputedShiftIds } from "@/lib/disputes";
+import { decryptNullable } from "@/lib/field-encryption";
+import { adulthoodDate, isUnderAge } from "@/lib/age";
 import type { ReliabilityTier } from "@prisma/client";
 
 // Reliability Score engine — spec §2.1, reasoning in
@@ -70,13 +72,38 @@ export async function computeReliabilityScore(
     rules.scoring;
   const now = new Date();
 
+  // No score is produced for anyone under 18, and once they're an adult only
+  // shifts worked from their 18th birthday onwards are used.
+  const person = await db.workerProfile.findUnique({
+    where: { id: workerId },
+    select: { rightToWorkDob: true, shiftsCompleted: true },
+  });
+  const dob = decryptNullable(person?.rightToWorkDob ?? null)?.slice(0, 10) ?? null;
+  if (dob !== null && isUnderAge(dob, now)) {
+    return {
+      attendanceRateWeighted: 0,
+      punctualityIndex: 0,
+      lateCancellationRate: 0,
+      venueConfirmationRate: 0,
+      confidenceFactor: 0,
+      rawScore: 0,
+      reliabilityScore: null,
+      reliabilityTier: "rising",
+      shiftsCompleted: person?.shiftsCompleted ?? 0,
+      noShows: 0,
+      plainLanguageSummary: "Covered doesn't give a Reliability Score to anyone under 18.",
+    };
+  }
+  const since = dob === null ? null : adulthoodDate(dob);
+  const adultOnly = since ? { date: { gte: since } } : {};
+
   const [allCompletedShifts, lateCancelShifts, disputedShiftIds] = await Promise.all([
     db.shift.findMany({
-      where: { workerId, status: { in: ["completed", "no_show"] } },
+      where: { workerId, status: { in: ["completed", "no_show"] }, ...adultOnly },
       include: { shiftFeedback: true },
     }),
     db.shift.findMany({
-      where: { workerId, status: "cancelled_by_worker", lateCancellation: true },
+      where: { workerId, status: "cancelled_by_worker", lateCancellation: true, ...adultOnly },
       select: { createdAt: true },
     }),
     getDisputedShiftIds(workerId),

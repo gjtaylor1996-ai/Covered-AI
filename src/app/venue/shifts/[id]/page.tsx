@@ -6,6 +6,7 @@ import { WORKER_ROLE_LABELS, type WorkerRoleKey } from "@/lib/types";
 import { formatTime12h } from "@/components/TimeInput";
 import { AppHeader } from "@/components/AppHeader";
 import { formatMiles } from "@/lib/geo";
+import { YOUNG_VENUE_CHECKLIST } from "@/lib/young-worker-rules";
 
 interface PaymentInfo {
   status: string;
@@ -42,7 +43,7 @@ interface ShiftDetail {
   hourlyRate: number;
   status: string;
   respondBy: string | null;
-  worker: { id: string; name: string } | null;
+  worker: { id: string; name: string; under18?: boolean } | null;
   payment: PaymentInfo | null;
   venueFeedback: {
     id: string;
@@ -69,6 +70,7 @@ interface Candidate {
   hasCv: boolean;
   isReferenced: boolean;
   distanceMi: number | null;
+  under18: boolean;
 }
 
 // Search filters, spec §4. An empty value means "no filter".
@@ -133,6 +135,9 @@ export default function VenueShiftDetailPage() {
   const [venuePostcode, setVenuePostcode] = useState("");
   const [postcodeError, setPostcodeError] = useState<string | null>(null);
   const [searchVersion, setSearchVersion] = useState(0);
+  // The under-18 candidate whose checklist is open, and whether it's ticked.
+  const [confirmingId, setConfirmingId] = useState<string | null>(null);
+  const [youngConfirmed, setYoungConfirmed] = useState(false);
 
   async function loadShift() {
     const res = await fetch(`/api/shifts/${params.id}`);
@@ -151,7 +156,7 @@ export default function VenueShiftDetailPage() {
   useEffect(() => {
     if (shift?.status !== "open") return;
     const action = QUICK_ACTIONS.find((a) => a.key === quickAction);
-    const params = new URLSearchParams({ role: shift.role, ...action?.params });
+    const params = new URLSearchParams({ role: shift.role, shiftId: shift.id, ...action?.params });
     // A quick action's own role filter (e.g. kitchen roles) overrides
     // this shift's specific role — matches the prototype, where quick
     // actions replace the role filter rather than combine with it.
@@ -172,7 +177,7 @@ export default function VenueShiftDetailPage() {
     return () => {
       stale = true;
     };
-  }, [shift?.status, shift?.role, quickAction, filters, searchVersion]);
+  }, [shift?.id, shift?.status, shift?.role, quickAction, filters, searchVersion]);
 
   async function saveVenuePostcode(e: React.FormEvent) {
     e.preventDefault();
@@ -201,13 +206,13 @@ export default function VenueShiftDetailPage() {
     );
   }
 
-  async function handleOffer(workerId: string) {
+  async function handleOffer(workerId: string, under18Confirmed = false) {
     setBusy(true);
     setError(null);
     const res = await fetch(`/api/shifts/${params.id}/offer`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ workerId }),
+      body: JSON.stringify(under18Confirmed ? { workerId, under18Confirmed } : { workerId }),
     });
     setBusy(false);
     if (!res.ok) {
@@ -219,7 +224,9 @@ export default function VenueShiftDetailPage() {
             ? `This shift pays more than the £${(body.maxShiftValueCents / 100).toFixed(2)} cap for a worker with no track record yet.`
             : body.error === "outside_worker_travel_range"
               ? "Your venue is further than that worker is willing to travel."
-              : "Could not send the offer."
+              : body.error === "under18_confirmation_required"
+                ? "Confirm the under-18 checks before offering this shift."
+                : (body.message ?? "Could not send the offer.")
       );
       return;
     }
@@ -438,15 +445,29 @@ export default function VenueShiftDetailPage() {
                         </div>
                       </div>
                     </div>
-                    <button className="btn primary" disabled={busy} onClick={() => handleOffer(c.id)}>
+                    <button
+                      className="btn primary"
+                      disabled={busy}
+                      onClick={() => {
+                        if (!c.under18) return handleOffer(c.id);
+                        setConfirmingId(confirmingId === c.id ? null : c.id);
+                        setYoungConfirmed(false);
+                      }}
+                    >
                       Offer
                     </button>
                   </div>
                   <div className="candidate-badges">
-                    <span className={`tier-badge ${c.reliabilityTier}`}>
-                      {c.reliabilityScore !== null ? `${c.reliabilityScore} · ` : ""}
-                      {TIER_LABEL[c.reliabilityTier] ?? c.reliabilityTier}
-                    </span>
+                    {c.under18 ? (
+                      <span className="badge pending" style={{ marginTop: 0 }}>
+                        Aged 16–17 · no score
+                      </span>
+                    ) : (
+                      <span className={`tier-badge ${c.reliabilityTier}`}>
+                        {c.reliabilityScore !== null ? `${c.reliabilityScore} · ` : ""}
+                        {TIER_LABEL[c.reliabilityTier] ?? c.reliabilityTier}
+                      </span>
+                    )}
                     <span className="match-score">Match {c.matchScore}</span>
                     {c.isNewWorker && (
                       <span className="badge pending" style={{ marginTop: 0 }}>
@@ -468,10 +489,39 @@ export default function VenueShiftDetailPage() {
                       </a>
                     )}
                   </div>
+                  {c.under18 && confirmingId === c.id && (
+                    <div className="why-box" style={{ marginTop: "12px", fontSize: "12.5px" }}>
+                      <strong>{c.name} is 16 or 17.</strong> Before you offer this shift, confirm that:
+                      <ul style={{ margin: "8px 0", paddingLeft: "18px" }}>
+                        {YOUNG_VENUE_CHECKLIST.map((item) => (
+                          <li key={item}>{item}</li>
+                        ))}
+                      </ul>
+                      <label style={{ display: "flex", gap: "8px", alignItems: "flex-start", marginBottom: "10px", textTransform: "none", fontFamily: "inherit", fontSize: "12.5px", letterSpacing: "normal", color: "inherit" }}>
+                        <input
+                          type="checkbox"
+                          checked={youngConfirmed}
+                          onChange={(e) => setYoungConfirmed(e.target.checked)}
+                          style={{ width: "auto", marginTop: "2px" }}
+                        />
+                        <span>I confirm all of the above for this shift.</span>
+                      </label>
+                      <button className="btn primary" disabled={busy || !youngConfirmed} onClick={() => handleOffer(c.id, true)}>
+                        Confirm and send offer
+                      </button>
+                    </div>
+                  )}
                 </div>
               ))
             )}
           </section>
+        )}
+
+        {shift.worker?.under18 && (
+          <p className="why-box" style={{ marginTop: "16px", fontSize: "12.5px" }}>
+            <strong>{shift.worker.name} is 16 or 17.</strong> They need adult supervision, a 30 minute break on shifts
+            over 4 and a half hours, and must not work behind a bar.
+          </p>
         )}
 
         {shift.status === "offered" && (

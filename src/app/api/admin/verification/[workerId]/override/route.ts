@@ -3,7 +3,8 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { getSessionFromRequest } from "@/lib/auth";
 import { getAdminUser, writeAuditLog } from "@/lib/permissions";
-import { isRecordedUnderAge, withoutRightToWorkData } from "@/lib/verification";
+import { withoutRightToWorkData } from "@/lib/verification";
+import { ageAllowsWork, workerAgeGroup } from "@/lib/young-workers";
 
 const schema = z.object({
   field: z.enum(["rightToWorkStatus", "idVerificationStatus", "dbsStatus"]),
@@ -37,8 +38,14 @@ export async function POST(
   }
 
   const { field, status, reason } = parsed.data;
-  if (status === "verified" && isRecordedUnderAge(worker.rightToWorkDob)) {
-    return NextResponse.json({ error: "under_age" }, { status: 422 });
+  if (status === "verified" && !ageAllowsWork(worker.rightToWorkDob)) {
+    // With under-18s switched on, right to work can't be approved without a
+    // date of birth. Other checks can be approved while it's still unknown.
+    const unknown = workerAgeGroup(worker.rightToWorkDob) === "unknown";
+    if (!unknown) return NextResponse.json({ error: "under_age" }, { status: 422 });
+    if (field === "rightToWorkStatus") {
+      return NextResponse.json({ error: "date_of_birth_required" }, { status: 422 });
+    }
   }
   const updated = await db.workerProfile.update({
     where: { id: worker.id },

@@ -135,7 +135,7 @@ export function OnboardingWizard({
       setIdSubmitted(false);
       setError(
         body.error === "under_age"
-          ? UNDER_AGE_MESSAGE
+          ? (body.message ?? UNDER_AGE_MESSAGE)
           : body.error === "resubmission_cooldown"
           ? "Please wait before resubmitting."
           : "Could not start ID verification."
@@ -161,7 +161,7 @@ export function OnboardingWizard({
     setBusy(false);
     if (!res.ok) {
       const body = await res.json().catch(() => ({}));
-      setError(body.error === "under_age" ? UNDER_AGE_MESSAGE : "Could not submit — check the fields.");
+      setError(body.error === "under_age" ? (body.message ?? UNDER_AGE_MESSAGE) : "Could not submit — check the fields.");
       return;
     }
     setRtwSubmitted(true);

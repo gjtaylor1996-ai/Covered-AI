@@ -110,7 +110,7 @@ export function VerificationPanel() {
     if (!res.ok) {
       setError(
         body.error === "under_age"
-          ? UNDER_AGE_MESSAGE
+          ? (body.message ?? UNDER_AGE_MESSAGE)
           : body.error === "resubmission_cooldown"
           ? "Please wait before resubmitting."
           : "Could not start ID verification — check your Persona setup in .env."
@@ -143,7 +143,7 @@ export function VerificationPanel() {
       const body = await res.json().catch(() => ({}));
       setError(
         body.error === "under_age"
-          ? UNDER_AGE_MESSAGE
+          ? (body.message ?? UNDER_AGE_MESSAGE)
           : body.error === "resubmission_cooldown"
           ? "Please wait before resubmitting."
           : rtwMethod === "share_code"

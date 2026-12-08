@@ -1,13 +1,5 @@
 import { getBusinessRules } from "@/config/business-rules";
 import type { WorkerRoleKey } from "@/lib/types";
-import { decryptNullable } from "@/lib/field-encryption";
-import { isUnderAge } from "@/lib/age";
-
-/** True if the date of birth held for right-to-work (stored encrypted) shows someone under age. */
-export function isRecordedUnderAge(storedDob: string | null): boolean {
-  const dob = decryptNullable(storedDob);
-  return dob !== null && isUnderAge(dob.slice(0, 10));
-}
 
 export function roleRequiresDbs(role: WorkerRoleKey): boolean {
   return getBusinessRules().verification.requiresDbsRoles.includes(role);

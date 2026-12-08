@@ -488,6 +488,10 @@ model Shift {
   // or one initiated by the venue, never sets this and never touches
   // the score (two-sided accountability, scoring doc §6).
   lateCancellation   Boolean      @default(false)
+  // Set when the offer is to a 16 or 17 year old: when the venue confirmed
+  // the under-18 checklist (src/lib/young-worker-rules.ts), and who did.
+  under18ConfirmedAt   DateTime?
+  under18ConfirmedById String?
   createdAt          DateTime     @default(now())
 
   shiftFeedback  ShiftFeedback?

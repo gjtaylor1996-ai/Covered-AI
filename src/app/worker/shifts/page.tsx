@@ -8,6 +8,7 @@ import { ReferencesPanel } from "../references-panel";
 import { PushNotificationsToggle } from "../push-notifications-toggle";
 import { OnboardingWizard } from "../onboarding-wizard";
 import { formatTime12h } from "@/components/TimeInput";
+import { YOUNG_WORKER_NOTICE } from "@/lib/young-worker-rules";
 import { AppHeader } from "@/components/AppHeader";
 
 interface WorkerSummary {
@@ -20,6 +21,7 @@ interface WorkerSummary {
   dbsStatus: string;
   bankAccountConnected: boolean;
   onboardingCompletedAt: string | null;
+  under18?: boolean;
 }
 
 interface ShiftListItem {
@@ -156,7 +158,8 @@ export default function WorkerShiftsPage() {
     });
     setBusyId(null);
     if (!res.ok) {
-      setError("Could not respond to this offer — it may have expired.");
+      const body = await res.json().catch(() => ({}));
+      setError(body.message ?? "Could not respond to this offer — it may have expired.");
     }
     await loadShifts();
   }
@@ -248,7 +251,11 @@ export default function WorkerShiftsPage() {
 
         <ReferencesPanel />
 
-        {score && (
+        {worker.under18 && (
+          <p className="why-box" style={{ marginTop: 0, fontSize: "12.5px" }}>{YOUNG_WORKER_NOTICE}</p>
+        )}
+
+        {score && !worker.under18 && (
           <div className="card-dark score-hero">
             <div className="score-stamp">
               <div className="num">{score.reliabilityScore ?? "—"}</div>

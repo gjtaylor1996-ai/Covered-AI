@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getSessionFromRequest } from "@/lib/auth";
 import { computeReliabilityScore } from "@/lib/scoring";
+import { isUnder18 } from "@/lib/young-workers";
 
 /**
  * Public-facing profile as venues see it — spec §4 and §7 data
@@ -26,6 +27,7 @@ export async function GET(
       primaryRole: true,
       yearsExperience: true,
       hourlyRate: true,
+      rightToWorkDob: true,
       cv: { select: { id: true } },
       references: { where: { status: "approved" }, select: { id: true }, take: 1 },
     },
@@ -35,12 +37,15 @@ export async function GET(
   }
 
   const breakdown = await computeReliabilityScore(worker.id);
-  const { cv, references, ...rest } = worker;
+  const { cv, references, rightToWorkDob, ...rest } = worker;
+  const under18 = isUnder18(rightToWorkDob);
 
   return NextResponse.json({
     worker: {
       ...rest,
-      hasCv: cv !== null,
+      hasCv: !under18 && cv !== null,
+      // Only venues are told someone is 16 or 17.
+      ...(session.role === "venue_admin" ? { under18 } : {}),
       isReferenced: references.length > 0,
       reliabilityScore: breakdown.reliabilityScore,
       reliabilityTier: breakdown.reliabilityTier,

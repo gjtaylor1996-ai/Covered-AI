@@ -102,6 +102,22 @@ export function getBusinessRules() {
       confidenceSaturationShifts: envInt("CONFIDENCE_SATURATION_SHIFTS", 30),
     },
 
+    // 16 and 17 year olds. OFF unless ALLOW_UNDER_18 is exactly "true". Do not
+    // switch on before legal advice and an updated DPIA, terms and privacy
+    // notice. With it off, workers must be 18 or over.
+    // The legal limits (8 hours a day, 40 a week, 12 hours' daily rest, two
+    // days off together, nothing between midnight and 4am) are fixed in
+    // lib/young-worker-rules.ts. The role list and time window below are
+    // cautious starting choices.
+    youngWorkers: {
+      enabled: process.env.ALLOW_UNDER_18 === "true",
+      allowedRoles: (process.env.UNDER_18_ALLOWED_ROLES?.split(",").map((r) => r.trim()).filter(Boolean) as
+        | WorkerRoleKey[]
+        | undefined) ?? ["WaiterWaitress", "KitchenPorter", "CommisChef", "Barista", "Housekeeper"],
+      earliestStart: process.env.UNDER_18_EARLIEST_START || "06:00",
+      latestEnd: process.env.UNDER_18_LATEST_END || "22:00",
+    },
+
     // Verification, spec §8.6 / verification doc §1. DBS checks are
     // "only for roles requiring it, e.g. some event or hotel security
     // roles" — the spec never pins down which WorkerRole values that
