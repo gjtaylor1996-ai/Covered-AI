@@ -8,7 +8,7 @@
 export type Faq = { q: string; a: string };
 export type FaqAudience = "worker" | "venue";
 
-export const FAQS: Record<FaqAudience, Faq[]> = {
+const BASE: Record<FaqAudience, Faq[]> = {
   worker: [
     {
       q: "Is Covered free for workers?",
@@ -21,6 +21,10 @@ export const FAQS: Record<FaqAudience, Faq[]> = {
     {
       q: "Why don't I have a score yet?",
       a: "A score only appears once you have completed 10 shifts, so it is based on enough shifts to be fair. Until then you are shown to venues as new.",
+    },
+    {
+      q: "Can a reference help me?",
+      a: "Yes. You can ask someone you have worked for to give a short reference. A person at Covered reviews it, and once it is approved, venues see a reference badge on your profile. They never see who gave it, where you worked or what it said. A reference doesn't change your Reliability Score, which comes only from your shifts on Covered.",
     },
     {
       q: "Can I be guaranteed shifts?",
@@ -73,6 +77,10 @@ export const FAQS: Record<FaqAudience, Faq[]> = {
       a: "A score only appears after a worker has completed 10 shifts. Until then they are shown as new. Their ID and right to work are still checked, and there is a limit on the value of a shift you can offer to a new worker.",
     },
     {
+      q: "What is the reference badge?",
+      a: "Workers can ask someone they have worked for to give a reference. A person at Covered reviews it, and once it is approved you see a reference badge on that worker's profile. You never see who gave it, where they worked or what it said. It is separate from the Reliability Score, which comes only from shifts on Covered.",
+    },
+    {
       q: "Can you guarantee cover for a date?",
       a: "No. Covered is an early London pilot and availability varies by date, area and role. When you search, the most reliable workers rank first.",
     },
@@ -90,5 +98,42 @@ export const FAQS: Record<FaqAudience, Faq[]> = {
     },
   ],
 };
+
+/**
+ * The answers shown today. When 16 and 17 year olds are switched on
+ * (ALLOW_UNDER_18), the age answer changes and two under-18 answers are added,
+ * so this page always matches what the app lets people do.
+ */
+export function getFaqs(young: boolean): Record<FaqAudience, Faq[]> {
+  if (!young) return BASE;
+  const worker = BASE.worker.flatMap((f) => {
+    if (f.q === "What do I need to sign up?") {
+      return [
+        {
+          q: f.q,
+          a: "You need to be 16 or over and have the right to work in the UK. If you are 16 or 17 you also need to have reached school leaving age. We check your ID and right to work before your profile is shown to venues.",
+        },
+        {
+          q: "I'm 16 or 17. What is different for me?",
+          a: "Only some roles are open to you, and only daytime and evening shifts, with limits on how long and how often you work, so you stay within the law. Venues are told you are 16 or 17, not your date of birth. Covered doesn't give a Reliability Score to anyone under 18: yours starts building from your 18th birthday.",
+        },
+      ];
+    }
+    if (f.q === "Why don't I have a score yet?") return [{ q: f.q, a: f.a + " If you are under 18, your score starts building from your 18th birthday." }];
+    return [f];
+  });
+  const venue = BASE.venue.flatMap((f) =>
+    f.q === "How are workers checked?"
+      ? [
+          f,
+          {
+            q: "Can I book 16 and 17 year olds?",
+            a: "Yes, for some roles and daytime or evening shifts only, within the legal limits on hours and rest, and never behind a bar. Before you offer a shift to a 16 or 17 year old you confirm a short checklist: you have assessed the risks, a named adult will supervise them for the whole shift, they will get their breaks, and the shift fits within their other work and study. You are told they are 16 or 17, not their date of birth, and they don't have a Reliability Score.",
+          },
+        ]
+      : [f]
+  );
+  return { worker, venue };
+}
 
 export const FAQ_CONTACT_EMAIL = "info@coveredhouse.co.uk";

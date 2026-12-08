@@ -2,16 +2,16 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { FAQS, FAQ_CONTACT_EMAIL, type FaqAudience } from "@/lib/faqs";
+import { FAQ_CONTACT_EMAIL, type Faq, type FaqAudience } from "@/lib/faqs";
 
 const TABS: { key: FaqAudience; label: string }[] = [
   { key: "worker", label: "For workers" },
   { key: "venue", label: "For venues" },
 ];
 
-export function FaqView({ initial }: { initial: FaqAudience }) {
+export function FaqView({ initial, faqs: all }: { initial: FaqAudience; faqs: Record<FaqAudience, Faq[]> }) {
   const [audience, setAudience] = useState<FaqAudience>(initial);
-  const faqs = FAQS[audience];
+  const faqs = all[audience];
 
   return (
     <div className="page" style={{ padding: "40px 20px 60px" }}>
