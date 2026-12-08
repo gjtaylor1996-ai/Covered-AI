@@ -184,7 +184,9 @@ ${body}
 <tr><td style="background:${C.card};border-radius:0 0 12px 12px;padding:0 0 10px 0;font-size:0;line-height:0;">&nbsp;</td></tr>
 <tr><td class="pad" style="padding:22px 12px 8px 12px;font-family:${FONT};font-size:12px;line-height:18px;color:${C.muted};text-align:center;">
 Covered &middot; {{postal_address}}<br>
-<a href="mailto:${contact}" style="color:${C.muted};">${contact}</a> &middot; <a href="{{unsubscribe_url}}" style="color:${C.muted};">Unsubscribe</a>
+<a href="mailto:${contact}" style="color:${C.muted};">${contact}</a>
+<table role="presentation" cellpadding="0" cellspacing="0" align="center" style="margin:16px auto 8px auto;"><tr><td align="center" bgcolor="${C.card}" style="border:1px solid ${C.muted};border-radius:8px;"><a href="{{unsubscribe_url}}" style="display:inline-block;padding:10px 24px;font-family:${FONT};font-size:13px;line-height:18px;font-weight:bold;color:${C.inkSoft};text-decoration:none;">Unsubscribe</a></td></tr></table>
+<span style="font-size:11px;color:${C.muted};">One click to stop receiving these emails.</span>
 </td></tr>
 </table></td></tr></table>
 </body></html>`;
