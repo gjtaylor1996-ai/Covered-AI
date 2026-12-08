@@ -16,7 +16,7 @@ const steps: Block = {
   ],
 };
 const replyLine: Block = { type: "text", text: "Questions, or something not working? Just reply to this email." };
-const signoff: Block = { type: "signoff", closing: "Thanks,", name: "George Taylor", role: "Co-founder, Covered" };
+const signoff: Block = { type: "signoff", closing: "Thanks,", name: "George Taylor", role: "Founder, Covered" };
 
 export function starterSet(): { trigger: AutomationTrigger; delayDays: number; name: string; subject: string; previewText: string; blocks: Block[] }[] {
   const login = `${getSiteUrl()}/login`;

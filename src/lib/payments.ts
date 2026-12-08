@@ -1,7 +1,7 @@
 import { db } from "@/lib/db";
 import { getBusinessRules } from "@/config/business-rules";
 import { getShiftWindow } from "@/lib/shift-time";
-import { getStripe } from "@/lib/stripe";
+import { getStripe, isStripeConfigured } from "@/lib/stripe";
 import type { Payment, Shift, Venue } from "@prisma/client";
 
 // Phase 3 (spec §8.1) — "money actually moves, not just gets logged."
@@ -42,7 +42,8 @@ async function getOrCreatePayment(shift: Shift, venue: Venue): Promise<Payment> 
  * two independent operations, not a sequential pipeline. Called inline
  * from the complete endpoint (no job queue yet — same pattern as score
  * recalculation) and again from POST /shifts/:id/charge as a manual
- * retry. Never throws: a failure here shouldn't break shift completion.
+ * retry. Missing set-up and Stripe errors are recorded on the Payment rather
+ * than thrown: a payment problem shouldn't break shift completion.
  *
  * Regulation 15 of the Conduct of Employment Agencies and Employment
  * Businesses Regulations 2003 requires Covered to undertake to pay a
@@ -64,7 +65,6 @@ export async function attemptShiftPayment(shiftId: string): Promise<Payment> {
     db.workerProfile.findUniqueOrThrow({ where: { id: shift.workerId! } }),
   ]);
   let payment = await getOrCreatePayment(shift, venue);
-  const stripe = getStripe();
 
   // The worker payout is the non-negotiable leg — if the worker isn't
   // even payable yet, there's nothing to attempt on either side.
@@ -75,6 +75,17 @@ export async function attemptShiftPayment(shiftId: string): Promise<Payment> {
       data: { status: "pending_setup", failureReason: "Worker has not finished payout onboarding yet." },
     });
   }
+
+  // Without Stripe keys nothing can move: record why, so it can be retried
+  // once payments are set up.
+  if (!isStripeConfigured()) {
+    if (payment.status === "paid_out") return payment;
+    return db.payment.update({
+      where: { id: payment.id },
+      data: { status: "pending_setup", failureReason: "Payments aren't switched on for Covered yet, so nothing has been charged or paid out." },
+    });
+  }
+  const stripe = getStripe();
 
   // --- Venue charge: independent, allowed to fail without blocking the worker's payout below ---
   if (!payment.stripePaymentIntentId || payment.venueChargeFailed) {

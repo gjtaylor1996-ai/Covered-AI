@@ -10,6 +10,7 @@ export const WORKER_SOURCES = [
   { key: "instagram", label: "Instagram" },
   { key: "linkedin", label: "LinkedIn" },
   { key: "group", label: "A Facebook or WhatsApp group" },
+  { key: "leaflet", label: "A leaflet or flyer" },
   { key: "other", label: "Somewhere else" },
 ] as const;
 

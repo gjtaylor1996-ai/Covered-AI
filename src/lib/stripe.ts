@@ -2,6 +2,10 @@ import Stripe from "stripe";
 
 let cached: Stripe | null = null;
 
+export function isStripeConfigured(): boolean {
+  return Boolean(process.env.STRIPE_SECRET_KEY);
+}
+
 /**
  * Lazily constructed so pages/routes that never touch payments still
  * work without STRIPE_SECRET_KEY set (e.g. local dev before the user

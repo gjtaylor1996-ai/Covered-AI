@@ -47,7 +47,7 @@ export function newBlock(type: Block["type"]): Block {
     case "offer": return { type, eyebrow: "The London pilot", title: "Be one of our first venues", text: "What you get:", items: ["First benefit", "Second benefit"] };
     case "note": return { type, text: "A short note that stands out." };
     case "divider": return { type };
-    case "signoff": return { type, closing: "Thanks,", name: "George Taylor", role: "Co-founder, Covered" };
+    case "signoff": return { type, closing: "Thanks,", name: "George Taylor", role: "Founder, Covered" };
   }
 }
 
@@ -55,7 +55,7 @@ export const STARTER_BLOCKS: Block[] = [
   { type: "greeting" },
   { type: "text", text: "Write your message here." },
   { type: "button", label: "Open Covered", url: "https://covered-hospitality.vercel.app/login", style: "amber" },
-  { type: "signoff", closing: "Thanks,", name: "George Taylor", role: "Co-founder, Covered" },
+  { type: "signoff", closing: "Thanks,", name: "George Taylor", role: "Founder, Covered" },
 ];
 
 const C = { ink: "#1f2623", inkSoft: "#3a423e", muted: "#6b7a79", paper: "#e7e1ce", card: "#fbf9f2", amber: "#e19a33", amberDeep: "#9a5f12", box: "#2b3430", grey: "#b9c2bf" };
@@ -184,7 +184,9 @@ ${body}
 <tr><td style="background:${C.card};border-radius:0 0 12px 12px;padding:0 0 10px 0;font-size:0;line-height:0;">&nbsp;</td></tr>
 <tr><td class="pad" style="padding:22px 12px 8px 12px;font-family:${FONT};font-size:12px;line-height:18px;color:${C.muted};text-align:center;">
 Covered &middot; {{postal_address}}<br>
-<a href="mailto:${contact}" style="color:${C.muted};">${contact}</a> &middot; <a href="{{unsubscribe_url}}" style="color:${C.muted};">Unsubscribe</a>
+<a href="mailto:${contact}" style="color:${C.muted};">${contact}</a>
+<table role="presentation" cellpadding="0" cellspacing="0" align="center" style="margin:16px auto 8px auto;"><tr><td align="center" bgcolor="${C.card}" style="border:1px solid ${C.muted};border-radius:8px;"><a href="{{unsubscribe_url}}" style="display:inline-block;padding:10px 24px;font-family:${FONT};font-size:13px;line-height:18px;font-weight:bold;color:${C.inkSoft};text-decoration:none;">Unsubscribe</a></td></tr></table>
+<span style="font-size:11px;color:${C.muted};">One click to stop receiving these emails.</span>
 </td></tr>
 </table></td></tr></table>
 </body></html>`;

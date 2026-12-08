@@ -72,9 +72,14 @@ export async function POST(
   await recalculateReliabilityScore(shift.workerId!);
 
   // Only attempt payment on an actual attendance — a no-show shouldn't
-  // charge the venue. attemptShiftPayment never throws (see its own
-  // comment) so this can't take down shift completion.
-  const payment = confirmedAttendance ? await attemptShiftPayment(shift.id) : null;
+  // charge the venue. The shift is already saved as complete by now, so
+  // even an unexpected payment error mustn't be reported as a failure.
+  const payment = confirmedAttendance
+    ? await attemptShiftPayment(shift.id).catch((err) => {
+        console.error(`Payment attempt failed for shift ${shift.id}`, err);
+        return null;
+      })
+    : null;
 
   if (confirmedAttendance) scheduleVenueSync(shift.venueId);
 
